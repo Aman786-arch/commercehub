@@ -10,6 +10,7 @@ import { Icon, type IconName } from "./icon";
 import { ProductCard } from "./product-card";
 import { Footer } from "./footer";
 import { Modal } from "./modal";
+import { useBrowsingSession } from "./browsing-session";
 
 const benefits: { icon: IconName; title: string; text: string }[] = [
   { icon: "leaf", title: "Thoughtfully selected", text: "Good design, in every detail" },
@@ -19,12 +20,11 @@ const benefits: { icon: IconName; title: string; text: string }[] = [
 ];
 
 const information: Record<string, string> = {
-  "Your account": "You’re welcome to explore without an account. Account registration and sign-in are not available in this demo. Your bag and saved items stay here until you refresh or leave the page.",
   "Shipping & returns": "This is a demonstration storefront with an illustrative catalog. No orders can be placed, and no shipping or return services are connected. Delivery estimates and return policies will be added before the store launches.",
   "Frequently asked questions": "Can I shop here? You can browse, search, save favorites, and try the bag. Purchases are not available. Are these real offers? All product names, prices, colors, and descriptions are illustrative. Is my bag saved? It lasts for this page session and resets on refresh.",
   "Contact CommerceHub": "CommerceHub is currently a demo. Customer support and contact forms are not connected yet. No personal information is collected through this storefront.",
-  Privacy: "This demo does not collect account, contact, or payment information. Search, saved items, and bag contents are held in browser memory for this page session. No analytics or tracking integrations have been added.",
-  Terms: "CommerceHub is an illustrative storefront, not an active shop. Product details, prices, color swatches, and photography are for demonstration only. No purchases, payments, shipping commitments, or customer accounts are available.",
+  Privacy: "Customer accounts store your name, normalized email, password hash, and session information securely on the server. Search, saved items, and bag contents stay in browser memory for this page session. Payment information is not collected. No analytics or tracking integrations have been added.",
+  Terms: "CommerceHub offers customer accounts and an illustrative storefront. Product details, prices, and photography are for demonstration. Purchases, payments, and shipping commitments are not available. Email verification and account recovery are planned for the next phase.",
 };
 
 export function Storefront({ catalog }: { catalog: CatalogDTO }) {
@@ -32,9 +32,8 @@ export function Storefront({ catalog }: { catalog: CatalogDTO }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [sort, setSort] = useState("featured");
-  const [saved, setSaved] = useState<string[]>([]);
+  const { saved, setSaved, cart, setCart } = useBrowsingSession();
   const [savedOnly, setSavedOnly] = useState(false);
-  const [cart, setCart] = useState<Record<string, { product: Product; quantity: number }>>({});
   const [cartOpen, setCartOpen] = useState(false);
   const [selected, setSelected] = useState<Product | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -91,7 +90,7 @@ export function Storefront({ catalog }: { catalog: CatalogDTO }) {
         : null;
 
   return <>
-    <Header categories={categories} query={query} onSearch={setQuery} onCategory={selectCategory} cartCount={cartCount} onCart={() => setCartOpen(true)} onAccount={() => setInfo("Your account")} onNewEdit={() => { resetFilters(); setSort("newest"); }} onSaved={() => { setSavedOnly(true); setCategory("all"); setQuery(""); document.getElementById("featured")?.scrollIntoView({ behavior: "smooth" }); }} />
+    <Header categories={categories} query={query} onSearch={setQuery} onCategory={selectCategory} cartCount={cartCount} onCart={() => setCartOpen(true)} onNewEdit={() => { resetFilters(); setSort("newest"); }} onSaved={() => { setSavedOnly(true); setCategory("all"); setQuery(""); document.getElementById("featured")?.scrollIntoView({ behavior: "smooth" }); }} />
     <main id="main">
       <Hero />
       <div className="container benefits">{benefits.map((benefit) => <div className="benefit" key={benefit.title}><Icon name={benefit.icon} /><div><h2>{benefit.title}</h2><p>{benefit.text}</p></div></div>)}</div>

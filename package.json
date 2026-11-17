@@ -15,13 +15,17 @@
     "db:verify": "prisma generate && tsx prisma/verify-seed.ts",
     "db:test-seed": "prisma generate && tsx --test prisma/seed.test.ts",
     "test:catalog": "tsx --test src/lib/catalog.test.ts",
+    "test:auth": "tsx --test src/lib/auth/auth.test.ts src/lib/auth/form.test.ts",
+    "test:auth:production": "node scripts/test-auth-production.mjs",
     "db:verify-storefront": "prisma generate && node --conditions=react-server --import tsx prisma/verify-storefront.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@next/env": "16.4.6",
+    "@node-rs/argon2": "2.2.2",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "better-auth": "1.7.25",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

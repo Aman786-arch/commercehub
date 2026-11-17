@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { CategoryDTO, CategoryFilter } from "@/types/catalog";
 import { Brand } from "./brand";
 import { Icon } from "./icon";
@@ -12,11 +13,10 @@ interface HeaderProps {
   onCategory: (category: CategoryFilter) => void;
   cartCount: number;
   onCart: () => void;
-  onAccount: () => void;
   onSaved: () => void;
   onNewEdit: () => void;
 }
-export function Header({ categories, query, onSearch, onCategory, cartCount, onCart, onAccount, onSaved, onNewEdit }: HeaderProps) {
+export function Header({ categories, query, onSearch, onCategory, cartCount, onCart, onSaved, onNewEdit }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   return <>
     <a href="#main" className="skip-link">Skip to content</a>
@@ -28,7 +28,7 @@ export function Header({ categories, query, onSearch, onCategory, cartCount, onC
           <Icon name="search" /><label className="sr-only" htmlFor="site-search">Search products</label><input id="site-search" type="search" placeholder="Find your next favorite thing…" value={query} onChange={(event) => onSearch(event.target.value)} /><span className="search-hint" aria-hidden="true">Explore</span>
         </form>
         <div className="header-actions">
-          <button onClick={onAccount} className="header-action"><Icon name="user" /><span>Account</span></button>
+          <Link href="/account" className="header-action"><Icon name="user" /><span>Account</span></Link>
           <button onClick={onSaved} className="icon-button saved-header" aria-label="View saved products"><Icon name="heart" /></button>
           <button onClick={onCart} className="header-action" aria-label={`Open shopping bag, ${cartCount} items`}><Icon name="bag" /><span>Bag</span><span className="cart-count">{cartCount}</span></button>
           <button className="icon-button mobile-menu-button" aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} aria-controls="category-navigation" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "menu"} /></button>

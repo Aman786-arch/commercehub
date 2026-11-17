@@ -16,6 +16,8 @@ Open http://localhost:3000. On Windows PowerShell with restricted script executi
 npm run lint
 npm run db:validate
 npm run test:catalog
+npm run test:auth
+npm run test:auth:production
 npm run typecheck
 npm run build
 ```
@@ -38,7 +40,11 @@ npm run build
 
 Catalog data loads from PostgreSQL on the server. Search, category filters, sorting, favorites, product quick views, and bag quantity controls work in the browser using serializable DTOs. Search matches product names, brands, categories, and descriptions. Bag and favorites use in-memory state and reset on refresh. The bag tracks actual variants and respects snapshot availability; it does not reserve stock. Multiple active variants can be chosen in quick views.
 
-The development catalog was seeded with illustrative products; photos may show third-party branding. Only `ACTIVE` products with active variants are public. Account authentication, payment integrations, tracking, and working checkout remain unimplemented. Account and support links explain the demo scope.
+The development catalog was seeded with illustrative products; photos may show third-party branding. Only `ACTIVE` products with active variants are public. Customer registration, login, logout, and protected account pages are implemented; activation requires the reviewed auth migration and owner-configured secrets. Payment integrations, tracking, and checkout remain unimplemented.
+
+## Customer authentication
+
+See [the authentication guide](docs/authentication.md) for security decisions, migration review, configuration, tests, and the next email-verification/OTP/recovery phase. Better Auth uses Prisma-backed sessions and Argon2id password hashing. `/login`, `/register`, and `/account` match the existing storefront style. The Account navigation now leads to the protected account area. The generated authentication migration is **unapplied**, and no real secret has been created or changed. Auth fails closed until it is configured; the existing catalog remains independent.
 
 ## Database foundation
 
