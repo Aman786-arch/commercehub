@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# CommerceHub
 
-## Getting Started
+A responsive, editorial-style demo storefront built with the existing Next.js App Router, TypeScript, and Tailwind CSS configuration.
 
-First, run the development server:
+## Run locally
 
-```bash
+```sh
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. On Windows PowerShell with restricted script execution, use `npm.cmd` and `npx.cmd`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```sh
+npm run lint
+npm run db:validate
+npm run test:catalog
+npm run typecheck
+npm run build
+```
 
-## Learn More
+## Structure
 
-To learn more about Next.js, take a look at the following resources:
+- `src/app/page.tsx`: server-rendered storefront entry, with request-time catalog loading behind Suspense.
+- `src/app/layout.tsx`: application shell, existing Geist fonts, and CommerceHub metadata.
+- `src/app/globals.css`: responsive visual system, interaction states, and reduced-motion support.
+- `src/components/storefront.tsx`: catalog filtering, sorting, favorites, product details, and session-only shopping bag.
+- `src/components/header.tsx`, `hero.tsx`, `product-card.tsx`, and `footer.tsx`: reusable storefront sections.
+- `src/components/brand.tsx`, `icon.tsx`, and `modal.tsx`: shared branding, dependency-free icons, and native accessible dialogs.
+- `src/types/catalog.ts`: serializable catalog DTOs shared by server and client.
+- `src/lib/server/catalog.ts`: server-only, read-only PostgreSQL catalog queries.
+- `src/lib/catalog-mapper.ts`, `catalog.ts`: mapping, currency formatting, filtering, and sorting.
+- `src/data/products.ts`: original seed source; never imported by storefront components.
+- `public/images/`: locally stored lifestyle and product photography from Unsplash. See `public/images/README.md` for sources.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Demo scope
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Catalog data loads from PostgreSQL on the server. Search, category filters, sorting, favorites, product quick views, and bag quantity controls work in the browser using serializable DTOs. Search matches product names, brands, categories, and descriptions. Bag and favorites use in-memory state and reset on refresh. The bag tracks actual variants and respects snapshot availability; it does not reserve stock. Multiple active variants can be chosen in quick views.
 
-## Deploy on Vercel
+The development catalog was seeded with illustrative products; photos may show third-party branding. Only `ACTIVE` products with active variants are public. Account authentication, payment integrations, tracking, and working checkout remain unimplemented. Account and support links explain the demo scope.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Database foundation
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+See [the database setup guide](docs/database.md) for models, environment variables, and development setup. The storefront requires `commercehub_dev/public` at request time; unavailable connections and empty catalogs show explicit states, with no mock fallback. Production builds do not query PostgreSQL and can run without credentials. Prices use stored currency and integer minor units; the seeded products remain USD even though the schema default is INR. `npm run db:seed` and read-only `npm run db:verify` target only `commercehub_dev` and never reset stock or delete existing data. Run `npm run db:test-seed` for seed safety tests and `npm run db:verify-storefront -- http://localhost:3000` against a running development server to match all eight seeded rows to server DTOs and HTML.
