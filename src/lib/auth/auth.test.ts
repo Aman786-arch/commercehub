@@ -11,7 +11,7 @@ const password = "A unique long passphrase 123!";
 
 function setup(production = false) {
   const config = authEnvironment({ NODE_ENV: production ? "production" : "development",
-    BETTER_AUTH_URL: production ? "https://shop.example.test" : "http://localhost:3000",
+    BETTER_AUTH_URL: production ? "https://commercehub-aman.vercel.app" : "http://localhost:3000",
     BETTER_AUTH_SECRET: randomBytes(48).toString("base64url") });
   const database: Record<string, Record<string, unknown>[]> = { user: [], account: [], session: [], verification: [] };
   const limits = new Map<string, { count: number; expires: number }>();
@@ -59,6 +59,15 @@ test("CSRF rejects missing, foreign, same-site sibling origins and simple form p
   assert(!sameOriginMutation(new Request(config.origin, { method: "POST" }), config.origin));
   assert(sameOriginMutation(request("sign-out", {}), config.origin));
   assert.equal(database.user.length, 0);
+});
+
+test("new production origin accepts same-origin requests and rejects the previous hostname before auth", async () => {
+  const { config, request, send, database } = setup(true);
+  assert(sameOriginMutation(request("sign-out", {}), config.origin));
+  assert.equal((await send("sign-in/email", { email: "a@example.com", password }, undefined,
+    { Origin: "https://commercehub-ashen.vercel.app" })).status, 403);
+  assert.equal(database.user.length, 0);
+  assert.equal(database.session.length, 0);
 });
 
 test("registration stores a hash, normalizes email, creates no session and hides duplicates", async () => {

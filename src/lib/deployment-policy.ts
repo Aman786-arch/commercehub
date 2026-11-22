@@ -3,7 +3,7 @@ export const PRODUCTION_ROLE = "commercehub_app_runtime";
 export const SCHEMA_ROLE = "commercehub_schema_owner";
 export const TEST_ENDPOINT = "ep-fragrant-fog-azovl3lv.c-3.ap-southeast-1.aws.neon.tech";
 export const CATALOG_APPROVAL = "inr-portfolio-v1";
-export const PRODUCTION_ORIGIN = "https://commercehub-ashen.vercel.app";
+export const PRODUCTION_ORIGIN = "https://commercehub-aman.vercel.app";
 
 /** A fixed rule name only: never include URLs, credentials or provider errors. */
 export class DeploymentConfigurationError extends Error {

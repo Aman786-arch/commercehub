@@ -13,7 +13,7 @@ import { createVerificationEmailTransport, type VerificationEmail, type DeliverV
 const password = "An original verification passphrase 123!";
 type Row = Record<string, unknown>;
 function setup(production = false, overrideDelivery?: DeliverVerificationEmail, signupTasks?: (() => Promise<void>)[]) {
-  const config = authEnvironment({ NODE_ENV: production ? "production" : "development", BETTER_AUTH_URL: production ? "https://shop.example.test" : "http://localhost:3000", BETTER_AUTH_SECRET: randomBytes(48).toString("base64url") });
+  const config = authEnvironment({ NODE_ENV: production ? "production" : "development", BETTER_AUTH_URL: production ? "https://commercehub-aman.vercel.app" : "http://localhost:3000", BETTER_AUTH_SECRET: randomBytes(48).toString("base64url") });
   const database: Record<string, Row[]> = { user: [], session: [], account: [], verification: [] };
   const mail: VerificationEmail[] = [];
   let now = Date.now();

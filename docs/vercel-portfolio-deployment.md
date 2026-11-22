@@ -19,7 +19,7 @@ The operator now confirms application `--check-config`, real production runtime
 preflight, authentication, SMTP configuration and all five migration fingerprints
 have **passed**. Do not repeat Neon operations or the completed preflights for this
 environment-variable task. The confirmed
-canonical origin is **`https://commercehub-ashen.vercel.app`**, and the existing
+canonical origin is **`https://commercehub-aman.vercel.app`**, and the existing
 Vercel project is **`commercehub`**. Local `.vercel/project.json` linkage was verified;
 do not create another project or relink it. Use this exact `BETTER_AUTH_URL` in the
 runtime operator shell and Vercel Production, with the existing independent auth
@@ -106,7 +106,7 @@ were preserved without replacement. All private SMTP entries are stored as Secre
 
 The existing Vercel build policy already rejects either payment flag unless its
 value is exactly `false`. The build configuration now additionally requires the
-normalized auth origin to equal `https://commercehub-ashen.vercel.app`. This
+normalized auth origin to equal `https://commercehub-aman.vercel.app`. This
 fail-closed check runs when the actual protected values are consumed by a future
 authorized Vercel build; it does not read them back now or bypass Secret protection.
 Focused offline tests prove correct settings pass and either enabled flag, a
@@ -273,7 +273,7 @@ foreach ($key in @('DATABASE_URL','COMMERCEHUB_PRODUCTION_DATABASE_HOST','BETTER
   }
 }
 $env:NODE_ENV = 'production'
-$env:BETTER_AUTH_URL = 'https://commercehub-ashen.vercel.app'
+$env:BETTER_AUTH_URL = 'https://commercehub-aman.vercel.app'
 $env:COMMERCEHUB_CATALOG_APPROVAL = 'inr-portfolio-v1'
 $env:COMMERCEHUB_PAYMENTS_ENABLED = 'false'
 $env:NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED = 'false'
@@ -711,3 +711,75 @@ roles, real read-only preflight results, explicit authorization for initializati
 and catalog/grants, price approval, canonical domain and SMTP verification,
 Production-only Vercel settings, deployment authorization and post-deploy smoke
 tests. Preview deployments remain refused by policy.
+
+## Canonical domain transition
+
+The canonical origin is now `https://commercehub-aman.vercel.app`. The former
+`commercehub-ashen.vercel.app` hostname was already absent from the project's
+domain/alias configuration and returned 404 when checked. The operator explicitly
+requested leaving domain assignments unchanged and not restoring it.
+
+The new hostname was verified over certificate-validated HTTPS (HTTP 200) and
+through the authenticated Vercel API as assigned to the existing READY Production
+deployment in project `commercehub`, running Node.js 22.x. Changing a hostname or
+an environment variable does not update the source/configuration of that running
+deployment.
+
+The existing Production `BETTER_AUTH_URL` entry was updated to the exact new
+origin, preserving its ID, type and Production-only scope. All unrelated
+environment entries were unchanged, including the Better Auth secret and
+restricted runtime database credentials. Secret values are not readable through the audit;
+the protected cloud build must validate the new value when a release is authorized.
+Do not weaken the canonical-origin guard or override build environment values.
+
+Better Auth's base URL and trusted origins already derive from `BETTER_AUTH_URL`.
+The existing CSRF checks require that exact origin. Secure session cookies are
+host-only, HttpOnly and SameSite=Lax; do not broaden their Domain to share sessions
+with another hostname. Users need to sign in again on the new hostname. OTP email
+verification remains in the existing flow; no email is sent during offline checks.
+No OAuth provider callback or additional trusted origin is added by this change.
+
+Publication and release require **separate authorization** after review:
+
+1. Review the domain-change commit and its parent. Include only this guide,
+   `src/lib/deployment-policy.ts`, `scripts/production-config.test.mjs`, and the
+   two changed authentication test files. Exclude the unrelated untracked
+   Razorpay report, `prisma-full-schema-check.sql`, `.env*` (except the existing
+   public template), `.vercel` and `.local` artifacts. Do not amend the published
+   initial commit or force-push.
+2. After push authorization, publish the reviewed commit to the existing private
+   `Aman786-arch/commercehub` repository, branch `master`, and verify the remote
+   commit. Do not reuse the first-release upload snapshot: it contains the old
+   commit and canonical guard.
+3. Prepare a fresh source directory from that exact committed tree, with only
+   `.vercel/project.json` added for the verified existing project linkage. Use
+   the existing `.vercelignore` and dry-run upload checks to verify that all
+   uploaded file blobs match the new commit. Include no local environment files,
+   SQL plans, browser profiles or prebuilt output.
+4. After deployment authorization, rebuild that source using the existing
+   protected Vercel Production configuration. Verify project identity, Node.js
+   22.x, all 13 Production-only variables, both payment flags false, new canonical
+   origin, and upload manifest before running `vercel deploy --prod`. Do not use
+   environment overrides, `--prebuilt`, migrations or provisioning. The previous
+   commit's guard deliberately rejects the new auth origin; do not redeploy it
+   with the changed environment.
+5. Confirm READY state, deployed commit and alias assignment, then check the new
+   homepage/catalog, login/register pages, anonymous protected routes and payment
+   endpoints (503). In an authorized user session verify sign-in/sign-out,
+   host-only secure cookies, email OTP verification/resend and protected account
+   access. Confirm foreign-origin requests remain rejected. Actual SMTP delivery
+   and signed-in behavior cannot be claimed from anonymous or offline checks.
+
+No database, inventory, catalog, migration, grant, payment enablement, domain
+assignment, push or deployment is part of preparing this transition. Public
+Production remains payment-disabled. The canonical switch becomes operational
+only when the newly reviewed source is deployed with the updated Production
+environment; until then the existing deployment retains its previous auth origin.
+
+Transition validation passed 91 focused offline tests covering authentication,
+OTP verification, secure cookies, old-origin rejection, production build policy
+and payment-disabled responses. ESLint and a clean protected Production build
+passed; that build used synthetic configuration with database sockets blocked.
+Live anonymous checks on the new hostname returned 200 for the homepage,
+login/register and session endpoint, and 503 for payment initiation, verification
+and recovery. These are not end-to-end production sign-in or SMTP-delivery tests.

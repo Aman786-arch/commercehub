@@ -31,7 +31,7 @@ test("Vercel build configuration requires both false flags and the confirmed can
   const env = { ...isolatedTestEnvironment(process.env), NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "production",
     DATABASE_URL: "postgresql://commercehub_app_runtime:synthetic-private@ep-offline-production.c-3.ap-southeast-1.aws.neon.tech/commercehub_production?sslmode=verify-full",
     COMMERCEHUB_PRODUCTION_DATABASE_HOST: "ep-offline-production.c-3.ap-southeast-1.aws.neon.tech", COMMERCEHUB_CATALOG_APPROVAL: "inr-portfolio-v1",
-    BETTER_AUTH_SECRET: "synthetic-preserved-auth-secret-1234567890", BETTER_AUTH_URL: "https://commercehub-ashen.vercel.app",
+    BETTER_AUTH_SECRET: "synthetic-preserved-auth-secret-1234567890", BETTER_AUTH_URL: "https://commercehub-aman.vercel.app",
     EMAIL_TRANSPORT: "smtp", EMAIL_FROM: "portfolio@example.test", SMTP_HOST: "smtp.example.test", SMTP_PORT: "587", SMTP_USER: "synthetic-user", SMTP_PASSWORD: "synthetic-private",
   };
   delete env.NODE_TEST_CONTEXT;
@@ -41,7 +41,7 @@ test("Vercel build configuration requires both false flags and the confirmed can
   const run = patch => spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], { env: { ...env, ...patch }, encoding: "utf8", windowsHide: true, timeout: 60000 });
   const good = run({});
   assert.equal(good.status, 0, good.stderr);
-  for (const patch of [{ COMMERCEHUB_PAYMENTS_ENABLED: "true" }, { NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: "true" }, { BETTER_AUTH_URL: "https://wrong-origin.example.test" }, { VERCEL_ENV: "preview" }]) {
+  for (const patch of [{ COMMERCEHUB_PAYMENTS_ENABLED: "true" }, { NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: "true" }, { BETTER_AUTH_URL: "https://wrong-origin.example.test" }, { BETTER_AUTH_URL: "https://commercehub-ashen.vercel.app" }, { VERCEL_ENV: "preview" }]) {
     const result = run(patch);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /BLOCKED:/);
