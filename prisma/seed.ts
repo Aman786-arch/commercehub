@@ -85,5 +85,5 @@ void runDatabaseScript(async (client) => {
   }, { timeout: 60_000, maxWait: 10_000 });
 
   console.log("Confirmed commercehub_dev/public. Seed committed; existing records and stock preserved.");
-  console.log(JSON.stringify({ created, currency: "USD", initialStockForNewInventory: INITIAL_QUANTITY }, null, 2));
+  console.log(JSON.stringify({ created, currency: "INR", initialStockForNewInventory: INITIAL_QUANTITY }, null, 2));
 });

@@ -10,8 +10,9 @@ interface ProductCardProps {
   onSave: () => void;
   onAdd: () => void;
   onView: () => void;
+  canAdd?: boolean;
 }
-export function ProductCard({ product, saved, onSave, onAdd, onView }: ProductCardProps) {
+export function ProductCard({ product, saved, onSave, onAdd, onView, canAdd = true }: ProductCardProps) {
   return <article className="product-card" data-product-id={product.id} data-product-slug={product.slug}>
     <div className="product-image-wrap">
       <button className="product-image-button" onClick={onView} aria-label={`View ${product.name}`}>
@@ -19,7 +20,7 @@ export function ProductCard({ product, saved, onSave, onAdd, onView }: ProductCa
       </button>
       {product.badge && <span className="product-badge badge-sale">{product.badge}</span>}
       <button className={`save-button ${saved ? "is-saved" : ""}`} onClick={onSave} aria-label={`${saved ? "Unsave" : "Save"} ${product.name}`} aria-pressed={saved}><Icon name="heart" /></button>
-      <button className="quick-add" onClick={onAdd} disabled={product.stock === 0} aria-label={product.stock > 0 ? `Add ${product.name} to bag` : `${product.name} is out of stock`}><Icon name="plus" /><span>{product.stock > 0 ? "Add to bag" : "Out of stock"}</span></button>
+      {product.stock > 0 ? <button className="quick-add" onClick={onAdd} disabled={!canAdd} aria-label={`Add ${product.name} to bag`}><Icon name="plus" /><span>Add to bag</span></button> : <button className="quick-add" onClick={onView} aria-label={`View details for ${product.name}`}><span>View details</span><Icon name="arrow" /></button>}
     </div>
     <div className="product-info">
       <p className="product-brand">{product.brand}</p>

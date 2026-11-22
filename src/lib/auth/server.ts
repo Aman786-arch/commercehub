@@ -4,6 +4,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { getPrisma } from "../prisma";
 import { authEnvironment } from "./policy";
 import { createCustomerAuth, type Consume } from "./factory";
+import { createVerificationEmailTransport } from "./email";
+import { after } from "next/server";
 
 let auth: ReturnType<typeof createCustomerAuth> | undefined;
 
@@ -24,7 +26,10 @@ export const consumeAuthLimit: Consume = async (key, { window, max }) => {
 export function getAuth() {
   if (!auth) {
     const config = authEnvironment(process.env);
-    auth = createCustomerAuth(config, prismaAdapter(getPrisma(), { provider: "postgresql", transaction: true }), consumeAuthLimit);
+    auth = createCustomerAuth(config, prismaAdapter(getPrisma(), { provider: "postgresql", transaction: true }), consumeAuthLimit,
+      // Resolve email settings only when delivering; login/logout need no mail service.
+      (message) => createVerificationEmailTransport(process.env)(message),
+      (task) => after(task));
   }
   return auth;
 }

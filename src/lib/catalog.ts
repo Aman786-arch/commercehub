@@ -5,7 +5,7 @@ export function minorUnitDigits(currency: string): number {
 }
 
 export function formatPrice(minor: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
     style: "currency", currency,
     minimumFractionDigits: minor % (10 ** minorUnitDigits(currency)) === 0 ? 0 : minorUnitDigits(currency),
   }).format(minor / (10 ** minorUnitDigits(currency)));
@@ -41,6 +41,7 @@ export function selectVariant(product: ProductDTO, variantId: string): ProductDT
 export function bagTotals(items: { product: ProductDTO; quantity: number }[]): { currency: string; minor: number }[] {
   const totals = new Map<string, number>();
   for (const { product, quantity } of items) {
+    if (product.currency !== "INR") continue;
     totals.set(product.currency, (totals.get(product.currency) ?? 0) + product.priceMinor * quantity);
   }
   return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([currency, minor]) => ({ currency, minor }));

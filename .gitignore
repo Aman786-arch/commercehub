@@ -37,9 +37,13 @@ yarn-error.log*
 # Prisma Client is generated locally; regenerate after schema changes.
 /src/generated/prisma/
 
+# Private email capture and generated QA artifacts (Chrome profiles, caches, screenshots).
+/.local/
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+/scripts/.razorpay-usd-attempted

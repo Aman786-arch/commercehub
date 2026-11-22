@@ -1,8 +1,12 @@
 import { loadEnvConfig } from "@next/env";
 import { defineConfig } from "prisma/config";
+import { prismaDatasource, publicDeployment } from "./src/lib/deployment-policy";
 
-// Match Next.js environment loading, including .env.local. Do not log credentials.
-loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
+// Development matches Next.js env loading. Public/schema preparation uses only
+// explicitly supplied variables, never development env files. No secret logging.
+if (!publicDeployment(process.env) && !process.env.COMMERCEHUB_SCHEMA_PREPARATION && !process.env.COMMERCEHUB_SCHEMA_DATABASE_URL) loadEnvConfig(process.cwd(), true);
+
+const url = prismaDatasource(process.env, process.argv.slice(2));
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -11,8 +15,8 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   // Schema validation, client generation, and offline SQL generation need no URL.
-  // Commands that connect to PostgreSQL must receive a real DATABASE_URL.
-  datasource: process.env.DATABASE_URL
-    ? { url: process.env.DATABASE_URL }
+  // Connecting commands use the guarded development or schema-owner URL.
+  datasource: url
+    ? { url }
     : undefined,
 });

@@ -1,7 +1,18 @@
 import type { NextConfig } from "next";
+import { assertCanonicalProductionOrigin, assertVercelEnvironment, publicDeployment } from "./src/lib/deployment-policy";
+import { authEnvironment } from "./src/lib/auth/policy";
+import { createVerificationEmailTransport } from "./src/lib/auth/email";
+
+if (process.env.VERCEL === "1") {
+  assertVercelEnvironment(process.env);
+  assertCanonicalProductionOrigin(authEnvironment({ ...process.env, NODE_ENV: "production" }).origin);
+  // Validate SMTP without connecting or sending a message.
+  createVerificationEmailTransport({ ...process.env, NODE_ENV: "production" });
+}
 
 const nextConfig: NextConfig = {
   /* config options here */
+  env: publicDeployment(process.env) ? { NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: "false" } : {},
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

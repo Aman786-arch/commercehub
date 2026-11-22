@@ -2,6 +2,7 @@
   "name": "commercehub",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": "22.x" },
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
@@ -15,7 +16,11 @@
     "db:verify": "prisma generate && tsx prisma/verify-seed.ts",
     "db:test-seed": "prisma generate && tsx --test prisma/seed.test.ts",
     "test:catalog": "tsx --test src/lib/catalog.test.ts",
-    "test:auth": "tsx --test src/lib/auth/auth.test.ts src/lib/auth/form.test.ts",
+    "test:cart": "tsx --test src/lib/cart/cart.test.ts",
+    "test:orders": "tsx --test src/lib/orders/orders.test.ts",
+    "test:orders:production": "node scripts/test-orders-production.mjs",
+    "test:cart:production": "node scripts/test-cart-production.mjs",
+    "test:auth": "tsx --test src/lib/auth/auth.test.ts src/lib/auth/form.test.ts src/lib/auth/otp.test.ts",
     "test:auth:production": "node scripts/test-auth-production.mjs",
     "db:verify-storefront": "prisma generate && node --conditions=react-server --import tsx prisma/verify-storefront.ts",
     "postinstall": "prisma generate"
@@ -27,6 +32,7 @@
     "@prisma/client": "7.10.1",
     "better-auth": "1.7.25",
     "next": "16.4.6",
+    "nodemailer": "10.6.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "server-only": "0.0.1"
@@ -34,6 +40,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

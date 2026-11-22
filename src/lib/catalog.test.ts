@@ -11,7 +11,7 @@ function fixture(): CatalogRows {
     images: [{ id: "image-later", productId: "product-uuid", url: "/images/lamp.jpg", altText: "Second", position: 1 },
       { id: "image-first", productId: "product-uuid", url: "/images/headphones.jpg", altText: "Headphones", position: 0 }],
     variants: [{ id: "variant-uuid", productId: "product-uuid", sku: "CH-AUDIO-01-DEFAULT", name: "Default",
-      priceMinor: 12900, compareAtPriceMinor: 15900, currency: "USD", isActive: true }],
+      priceMinor: 12900, compareAtPriceMinor: 15900, currency: "INR", isActive: true }],
     inventory: [{ variantId: "variant-uuid", quantity: 10 }],
   };
 }
@@ -28,7 +28,7 @@ test("mapping preserves database IDs, slugs, ordered images, currency, integer p
   assert.equal(product.image, "/images/headphones.jpg");
   assert.deepEqual(product.images.map((image) => image.position), [0, 1]);
   assert.equal(product.imageAlt, "Headphones");
-  assert.equal(product.currency, "USD");
+  assert.equal(product.currency, "INR");
   assert.equal(product.priceMinor, 12900);
   assert.equal(product.originalPriceMinor, 15900);
   assert.equal(product.stock, 10);
@@ -113,13 +113,27 @@ test("prices respect USD, INR, zero-decimal and three-decimal currencies", () =>
   assert.equal(formatPrice(12900, "USD"), "$129");
   assert.equal(formatPrice(12901, "USD"), "$129.01");
   assert.equal(formatPrice(129900, "INR"), "₹1,299");
+  assert.equal(formatPrice(129901, "INR"), "₹1,299.01");
+  assert.equal(formatPrice(10000000, "INR"), "₹1,00,000");
   assert.equal(formatPrice(12900, "JPY"), "¥12,900");
   assert.match(formatPrice(1234, "KWD"), /1\.234/);
 });
 
-test("session bag subtotals stay in separate stored currencies", () => {
+test("session bag totals exclude legacy USD prices without converting them", () => {
   const [product] = mapCatalog(fixture()).products;
-  assert.deepEqual(bagTotals([{ product, quantity: 2 }, { product: { ...product, currency: "INR", priceMinor: 99900 }, quantity: 1 }]), [
-    { currency: "INR", minor: 99900 }, { currency: "USD", minor: 25800 },
+  assert.deepEqual(bagTotals([{ product, quantity: 2 }, { product: { ...product, currency: "USD", priceMinor: 99900 }, quantity: 1 }]), [
+    { currency: "INR", minor: 25800 },
   ]);
+});
+
+test("public catalog hides legacy USD variants without rewriting their monetary values", () => {
+  const rows = fixture();
+  rows.variants[0].currency = "USD";
+  const original = structuredClone(rows);
+  assert.equal(mapCatalog(rows).status, "empty");
+  assert.deepEqual(rows, original);
+  rows.variants.push({ ...rows.variants[0], id: "new-inr", sku: "INR-V1", currency: "INR", priceMinor: 299900, compareAtPriceMinor: null });
+  assert.equal(mapCatalog(rows).products[0].variantId, "new-inr");
+  assert.equal(mapCatalog(rows).products[0].priceMinor, 299900);
+  assert.equal(rows.variants[0].priceMinor, 12900);
 });

@@ -1,12 +1,15 @@
+import { COMMERCE_CURRENCY } from "../src/lib/commerce-currency";
 import { categories, products } from "../src/data/products";
 
-export const SEED_CURRENCY = "USD";
-export const INITIAL_QUANTITY = 10;
+export const SEED_CURRENCY = COMMERCE_CURRENCY;
+// Separate INR SKUs must not duplicate sellable stock from the legacy catalog.
+// Allocate actual stock explicitly after reviewing the cutover; never infer it.
+export const INITIAL_QUANTITY = 0;
 
-/** Parse decimal USD amounts without floating-point multiplication or rounding. */
-export function usdToMinorUnits(value: number): number {
+/** Parse decimal INR amounts without floating-point multiplication or rounding. */
+export function rupeesToPaise(value: number | string): number {
   const match = /^(0|[1-9]\d*)(?:\.(\d{1,2}))?$/.exec(String(value));
-  if (!match) throw new Error("USD prices must be nonnegative with at most two decimal places.");
+  if (!match) throw new Error("INR prices must be nonnegative with at most two decimal places.");
   const minor = BigInt(match[1]) * BigInt(100) + BigInt((match[2] ?? "").padEnd(2, "0"));
   if (minor > BigInt(2_147_483_647)) throw new Error("Price exceeds PostgreSQL integer range.");
   return Number(minor);
@@ -24,16 +27,16 @@ export const seedCategories = categories.map((category) => ({
 }));
 
 export const seedProducts = products.map((product) => ({
-  slug: slugify(product.name),
-  sku: `CH-${product.id.toUpperCase()}-DEFAULT`,
+  slug: `${slugify(product.name)}-inr-v1`,
+  sku: `CH-INR-V1-${product.id.toUpperCase()}-DEFAULT`,
   name: product.name,
   description: product.description,
   brand: product.brand,
   categorySlug: seedCategories.find((category) => category.sourceId === product.category)!.slug,
   image: product.image,
   imageAlt: product.imageAlt,
-  priceMinor: usdToMinorUnits(product.price),
-  compareAtPriceMinor: product.originalPrice === undefined ? null : usdToMinorUnits(product.originalPrice),
+  priceMinor: product.priceMinor,
+  compareAtPriceMinor: product.compareAtPriceMinor ?? null,
   currency: SEED_CURRENCY,
 }));
 
@@ -47,6 +50,10 @@ export function assertCatalog(): void {
     }
   }
   for (const product of seedProducts) {
+    if (product.currency !== COMMERCE_CURRENCY || !Number.isSafeInteger(product.priceMinor) || product.priceMinor < 0 || product.priceMinor > 2_147_483_647 ||
+        (product.compareAtPriceMinor !== null && (!Number.isSafeInteger(product.compareAtPriceMinor) || product.compareAtPriceMinor > 2_147_483_647))) {
+      throw new Error("INR seed prices must be PostgreSQL integer paise.");
+    }
     if (!seedCategories.some((category) => category.slug === product.categorySlug)) {
       throw new Error("Every seed product must reference a seed category.");
     }

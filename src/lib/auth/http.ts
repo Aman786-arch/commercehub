@@ -1,10 +1,14 @@
-import { normalizeEmail, publicCustomer, sameOriginMutation, validPassword, type AuthEnvironment } from "./policy";
+import { normalizeEmail, publicCustomer, sameOriginMutation, validPassword, type AuthEnvironment, type PublicCustomer } from "./policy";
 import type { Consume } from "./factory";
 
 type Dependencies = {
   config: () => AuthEnvironment;
   handler: (request: Request) => Promise<Response>;
   consume: Consume;
+  customer?: (headers: Headers) => Promise<PublicCustomer | null>;
+  resend?: (email: string) => Promise<{ allowed: boolean; retryAfter: number | null }>;
+  requestSignInCode?: (email: string) => Promise<{ allowed: boolean; retryAfter: number | null }>;
+  canSignInWithCode?: (email: string) => Promise<boolean>;
 };
 const registrationMessage = "If this email can be registered, your account is ready. Please sign in.";
 
@@ -40,7 +44,10 @@ async function limitedBody(request: Request): Promise<Record<string, unknown>> {
 export async function handleCustomerAuth(request: Request, deps: Dependencies): Promise<Response> {
   const path = new URL(request.url).pathname.replace(/^\/api\/auth\//, "");
   const readSession = request.method === "GET" && path === "get-session";
-  const mutation = request.method === "POST" && ["sign-up/email", "sign-in/email", "sign-out"].includes(path);
+  const otpRequest = ["email-otp/send-verification-otp", "email-otp/verify-email"].includes(path);
+  const codeRequest = path === "email-otp/request-sign-in";
+  const codeLogin = path === "sign-in/email-otp";
+  const mutation = request.method === "POST" && (["sign-up/email", "sign-in/email", "sign-out"].includes(path) || otpRequest || codeRequest || codeLogin);
   if (!readSession && !mutation) return json({ error: "Not found." }, 404);
   try {
     const config = deps.config();
@@ -52,6 +59,38 @@ export async function handleCustomerAuth(request: Request, deps: Dependencies): 
     let body: Record<string, unknown> | undefined;
     if (mutation) {
       try { body = await limitedBody(request); } catch { return json({ error: "Invalid request." }, 400); }
+    }
+    if (codeRequest || codeLogin) {
+      const email = normalizeEmail(body?.email);
+      if (!email) return json({ error: "Enter a valid email address." }, 400);
+      const network = await deps.consume(`login-otp:requests:${config.trustedIpHeader ? request.headers.get(config.trustedIpHeader) ?? "shared" : "shared"}`, { window: 60, max: 30 });
+      if (!network.allowed) return json({ error: "Too many attempts. Please try again later." }, 429, { "Retry-After": String(network.retryAfter ?? 60) });
+      if (codeRequest) {
+        if (!deps.requestSignInCode) throw new Error("Code login unavailable");
+        const result = await deps.requestSignInCode(email);
+        if (!result.allowed) return json({ error: "Please wait before requesting another code." }, 429, { "Retry-After": String(result.retryAfter ?? 60) });
+        return json({ message: "If this email belongs to a verified account, a sign-in code will arrive shortly. Otherwise, sign in with your password to verify your email." });
+      }
+      const limit = await deps.consume(`login-otp:verify:${email}`, { window: 300, max: 5 });
+      if (!limit.allowed) return json({ error: "Too many attempts. Please try again later." }, 429, { "Retry-After": String(limit.retryAfter ?? 300) });
+      if (typeof body?.otp !== "string" || !/^\d{6}$/.test(body.otp) || !deps.canSignInWithCode || !await deps.canSignInWithCode(email)) return json({ error: "Invalid or expired sign-in code." }, 401);
+      body = { email, otp: body.otp, rememberMe: false };
+    }
+    if (otpRequest) {
+      if (!deps.customer || !deps.resend) throw new Error("Verification unavailable");
+      const user = await deps.customer(request.headers);
+      if (!user) return json({ error: "Sign in required." }, 401);
+      if (path === "email-otp/send-verification-otp") {
+        if (user.emailVerified) return json({ message: "Your email is already verified." });
+        const result = await deps.resend(user.email);
+        if (!result.allowed) return json({ error: "Please wait before requesting another code." }, 429, { "Retry-After": String(result.retryAfter ?? 60) });
+        return json({ message: "A verification code has been sent. Check your email." });
+      }
+      const limit = await deps.consume(`otp:verify:${user.email}`, { window: 300, max: 5 });
+      if (!limit.allowed) return json({ error: "Too many verification attempts. Please try again later." }, 429, { "Retry-After": String(limit.retryAfter ?? 300) });
+      if (user.emailVerified || typeof body?.otp !== "string" || !/^\d{6}$/.test(body.otp)) return json({ error: "Invalid or expired verification code." }, 400);
+      // Never authorize verification/resend for a caller-supplied email or user ID.
+      body = { email: user.email, otp: body.otp };
     }
     if (path === "sign-in/email" || path === "sign-up/email") {
       const email = normalizeEmail(body?.email);
@@ -78,12 +117,18 @@ export async function handleCustomerAuth(request: Request, deps: Dependencies): 
       "Retry-After": result.headers.get("retry-after") ?? result.headers.get("x-retry-after") ?? "60",
     });
     if (result.status >= 500) return json({ error: "Authentication is temporarily unavailable." }, 503);
-    if (!result.ok) return json({ error: path === "sign-in/email" ? "Invalid email or password." : "Unable to complete this request." }, path === "sign-in/email" ? 401 : 400);
+    if (!result.ok) return json({ error: codeLogin ? "Invalid or expired sign-in code." : otpRequest ? "Invalid or expired verification code." : path === "sign-in/email" ? "Invalid email or password." : "Unable to complete this request." }, codeLogin || path === "sign-in/email" ? 401 : 400);
     const outputHeaders = new Headers();
-    for (const cookie of result.headers.getSetCookie()) outputHeaders.append("Set-Cookie", cookie);
+    for (const cookie of result.headers.getSetCookie()) {
+      // Better Auth 1.7.25 OTP login does not honor rememberMe. Preserve the
+      // existing browser-session cookie policy without touching its signature
+      // or HttpOnly/Secure/SameSite attributes. The server expiry is also capped.
+      const sessionCookie = /^(?:__Secure-)?commercehub\.session=/.test(cookie);
+      outputHeaders.append("Set-Cookie", codeLogin && sessionCookie ? cookie.replace(/;\s*(?:Max-Age|Expires)=[^;]*/gi, "") : cookie);
+    }
     if (readSession) {
       const session = await result.json();
-      return json(session?.user ? { user: publicCustomer(session.user) } : null, 200, outputHeaders);
+      return json(session?.user ? { user: publicCustomer(session.user), sessionId: session.session.id, expiresAt: new Date(session.session.expiresAt).toISOString() } : null, 200, outputHeaders);
     }
     // Never send a session token, password hash, or synthetic registration user to JS.
     return json(path === "sign-up/email" ? { message: registrationMessage } : { ok: true }, 200, outputHeaders);

@@ -8,13 +8,14 @@ type Dependencies = {
   request: typeof fetch;
   reset: () => void;
   router: { replace: (href: string) => void; refresh: () => void };
+  complete?: (kind: "login" | "register") => Promise<void>;
 };
 
-/** Both successful forms return to the storefront; the server owns session policy. */
+/** The server owns session policy; registration deliberately never signs in. */
 export async function submitCustomerAuth(
   mode: "login" | "register",
   credentials: Credentials,
-  { request, reset, router }: Dependencies,
+  { request, reset, router, complete }: Dependencies,
 ): Promise<string | null> {
   try {
     const response = await request(`/api/auth/${mode === "register" ? "sign-up" : "sign-in"}/email`, {
@@ -24,8 +25,8 @@ export async function submitCustomerAuth(
     const result = await response.json();
     if (!response.ok) return result.error ?? "Unable to complete this request.";
     reset();
-    router.replace("/");
-    router.refresh();
+    if (complete) await complete(mode);
+    else { router.replace(mode === "register" ? "/login" : "/"); router.refresh(); }
     return null;
   } catch {
     return "Unable to connect. Please try again shortly.";

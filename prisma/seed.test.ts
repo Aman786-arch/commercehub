@@ -1,22 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertCatalog, seedProducts, usdToMinorUnits } from "./catalog";
+import { assertCatalog, seedProducts, rupeesToPaise, INITIAL_QUANTITY } from "./catalog";
 import { SeedSafetyError, validateDevelopmentTarget } from "./dev-database";
 
-test("USD amounts become exact integer cents, including decimal edge cases", () => {
-  for (const [price, cents] of [[0, 0], [129, 12900], [159, 15900], [1.01, 101], [0.29, 29], [21474836.47, 2147483647]]) {
-    assert.equal(usdToMinorUnits(price), cents);
+test("INR amounts become exact integer paise, including decimal edge cases", () => {
+  for (const [price, paise] of [[0, 0], [129, 12900], [159, 15900], [1.01, 101], [0.29, 29], [21474836.47, 2147483647]]) {
+    assert.equal(rupeesToPaise(price), paise);
   }
   for (const price of [-1, 1.001, NaN, Infinity, 21474836.48]) {
-    assert.throws(() => usdToMinorUnits(price));
+    assert.throws(() => rupeesToPaise(price));
   }
 });
 
-test("seed catalog has eight unique products and explicitly preserves USD", () => {
+test("seed catalog has eight unique products and explicitly preserves INR", () => {
   assertCatalog();
-  assert(seedProducts.every((product) => product.currency === "USD"));
-  assert.equal(seedProducts.find((product) => product.sku === "CH-AUDIO-01-DEFAULT")?.priceMinor, 12900);
-  assert.equal(seedProducts.find((product) => product.sku === "CH-STYLE-01-DEFAULT")?.compareAtPriceMinor, 11000);
+  assert(seedProducts.every((product) => product.currency === "INR"));
+  assert.equal(seedProducts.find((product) => product.sku === "CH-INR-V1-AUDIO-01-DEFAULT")?.priceMinor, 299900);
+  assert.equal(seedProducts.find((product) => product.sku === "CH-INR-V1-STYLE-01-DEFAULT")?.compareAtPriceMinor, 449900);
+  assert(seedProducts.every(product => product.slug.endsWith("-inr-v1") && product.sku.startsWith("CH-INR-V1-")));
+  assert.equal(INITIAL_QUANTITY, 0, "Do not duplicate legacy sellable inventory");
+  assert.equal(rupeesToPaise("1299.01"), 129901);
+  assert.equal(rupeesToPaise("0.01"), 1);
 });
 
 test("only an exact commercehub_dev PostgreSQL URL in development is accepted", () => {

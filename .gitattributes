@@ -1,0 +1,3 @@
+# Reviewed migration fingerprints cover exact bytes, including existing line endings.
+# Preserve those bytes on every platform and retain whitespace checks for CRLF SQL.
+/prisma/migrations/**/migration.sql -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

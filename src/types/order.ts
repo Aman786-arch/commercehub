@@ -1,0 +1,10 @@
+export type OrderStatus = "PENDING_PAYMENT" | "PAID" | "CANCELLED" | "FULFILLED";
+export type ShippingAddress = { fullName: string; line1: string; line2: string; city: string; region: string; postalCode: string; country: string };
+export type SavedAddress = ShippingAddress & { id: string };
+export type OrderLine = { variantId: string; productId: string; productName: string; productSlug: string; variantName: string; sku: string; imageUrl: string; imageAlt: string; quantity: number; unitPriceMinor: number; currency: string; lineTotalMinor: number };
+export type CheckoutQuote = { items: OrderLine[]; currency: string; subtotalMinor: number; shippingMinor: number; taxMinor: number; totalMinor: number; quoteHash: string; pricingPolicyVersion: string };
+export type CheckoutInput = { idempotencyKey: string; quoteHash: string; contactEmail: string; contactPhone: string; addressId?: string; shipping?: ShippingAddress; saveAddress: boolean };
+export type OrderDTO = CheckoutQuote & { id: string; status: OrderStatus; version: number; contactEmail: string; contactPhone: string; shipping: ShippingAddress; createdAt: string; expiresAt: string; cancelledAt: string | null; fulfilledAt: string | null };
+export type OrderSummary = Pick<OrderDTO, "id" | "status" | "currency" | "totalMinor" | "createdAt" | "expiresAt">;
+export type OrderHistory = { orders: OrderSummary[]; nextCursor: string | null };
+export type CheckoutData = { quote: CheckoutQuote | null; issue?: string; addresses: SavedAddress[]; contactEmail: string };

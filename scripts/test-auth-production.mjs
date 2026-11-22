@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-const child = spawn(process.execPath, ["--import", "tsx", "--test", "src/lib/auth/auth.test.ts", "src/lib/auth/form.test.ts"], {
+const child = spawn(process.execPath, ["--import", "tsx", "--test", "src/lib/auth/auth.test.ts", "src/lib/auth/form.test.ts", "src/lib/auth/otp.test.ts"], {
   env: { ...process.env, NODE_ENV: "production" },
   stdio: "inherit",
   windowsHide: true,

@@ -26,6 +26,7 @@ export function validateDevelopmentTarget(connectionString: string | undefined, 
 }
 
 export function developmentConnectionString(): string {
+  if (process.env.VERCEL === "1") throw new SeedSafetyError("Development seed scripts are forbidden on Vercel.");
   // Reject production before reading development environment files as well.
   if (process.env.NODE_ENV && process.env.NODE_ENV !== "development") {
     throw new SeedSafetyError("Catalog scripts require development mode.");

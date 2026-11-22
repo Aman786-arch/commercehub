@@ -1,4 +1,7 @@
+import { COMMERCE_CURRENCY } from "./commerce-currency";
 import type { CatalogDTO, VariantDTO } from "../types/catalog";
+import { publicDeployment } from "./deployment-policy";
+import { approvedPortfolioPrice } from "./portfolio-catalog";
 
 // Presentation art only: category identities, names, and membership come from SQL.
 const categoryArt: Record<string, { image: string; alt: string }> = {
@@ -27,10 +30,11 @@ export function mapCatalog(rows: CatalogRows): CatalogDTO {
   const products: CatalogDTO["products"] = [];
   for (const row of rows.products) {
     if (row.status !== "ACTIVE" || !rows.categories.some((category) => category.id === row.categoryId)) continue;
-    const variants: VariantDTO[] = rows.variants.filter((variant) => variant.productId === row.id && variant.isActive)
+    const portfolio = publicDeployment(process.env);
+    const variants: VariantDTO[] = rows.variants.filter((variant) => variant.productId === row.id && variant.isActive && variant.currency === COMMERCE_CURRENCY && (!portfolio || approvedPortfolioPrice(variant)))
       .map((variant) => ({ id: variant.id, sku: variant.sku, name: variant.name,
         priceMinor: variant.priceMinor, compareAtPriceMinor: variant.compareAtPriceMinor,
-        currency: variant.currency, stock: rows.inventory.find((item) => item.variantId === variant.id)?.quantity ?? 0,
+        currency: variant.currency, stock: portfolio ? 0 : rows.inventory.find((item) => item.variantId === variant.id)?.quantity ?? 0,
       }));
     for (const variant of variants) {
       if (!Number.isSafeInteger(variant.priceMinor) || variant.priceMinor < 0 || !/^[A-Z]{3}$/.test(variant.currency) ||

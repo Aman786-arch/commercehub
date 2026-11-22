@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCustomerSession } from "./customer-session";
 
 export function LogoutButton() {
-  const router = useRouter();
+  const { complete } = useCustomerSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   return <div><button className="button button-dark" disabled={busy} onClick={async () => {
@@ -11,7 +11,7 @@ export function LogoutButton() {
     try {
       const response = await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
       if (!response.ok) throw new Error("Logout failed");
-      router.replace("/login"); router.refresh();
+      await complete("logout");
     } catch { setError("Unable to sign out. Please try again."); setBusy(false); }
   }}>{busy ? "Signing out…" : "Sign out"}</button>{error && <p role="alert" className="auth-error">{error}</p>}</div>;
 }

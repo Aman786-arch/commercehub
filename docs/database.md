@@ -1,5 +1,7 @@
 # CommerceHub database setup
 
+Current currency policy: **INR only for new commerce**. Existing USD rows are retained for historical reads and capture recovery, never relabelled or converted. See [the cutover plan](#inr-only-commerce-cutover) below; older USD seed notes describe the superseded implementation.
+
 The storefront reads PostgreSQL on the server and passes serializable catalog DTOs to its existing interactive client components. The original `src/data/products.ts` remains the seed source, not a runtime fallback. Development seeding is an explicit CLI operation, separate from installation, client generation, builds, and page rendering. The storefront uses read-only transactions; seed scripts never create databases, apply migrations, delete records, or reset data.
 
 ## Compatibility and packages
@@ -84,7 +86,7 @@ On Windows PowerShell with restricted script execution, use `npm.cmd` and `npx.c
 
 For later schema changes, use a separate disposable development database and Prisma's normal migration review workflow. Do not use `migrate dev` against shared or production databases; it can require a shadow database and may propose resets. An existing populated database requires a separate baselining/reconciliation plan before using this initial migration.
 
-The current USD mock catalog stays unchanged. The schema's default currency remains INR, but the development seed explicitly uses **USD** to preserve the mock catalog's actual currency. No exchange rate or currency conversion is invented.
+The development seed now uses the explicit INR v1 price book and new versioned product slugs/SKUs. Existing USD variants are retained unchanged and excluded from new commerce. No exchange rate or currency conversion is used.
 
 ## Safe development catalog seeding
 
@@ -100,7 +102,7 @@ npm run db:verify
 
 The source of truth is the existing `src/data/products.ts`. `prisma/catalog.ts` maps its four categories and eight products to stable lowercase category/product slugs and `CH-<MOCK-ID>-DEFAULT` SKUs. It preserves names, descriptions, brands, image paths, image alt text, and category relationships.
 
-Displayed USD amounts are parsed into integer cents using decimal text and integer arithmetic, with no floating-point multiplication or rounding. For example, `$129` becomes `priceMinor: 12900, currency: "USD"`; `$159` becomes `compareAtPriceMinor: 15900`. Invalid, negative, over-precision, and out-of-range amounts are refused. The schema's INR default is explicitly overridden for these USD variants.
+INR v1 prices are explicit integer paise literals, independent of the historical USD price book. For example, the new headphones price is `priceMinor: 299900, currency: "INR"` (?2,999). Decimal rupee input is parsed by `rupeesToPaise` with decimal text and BigInt arithmetic; negative, over-precision and out-of-range inputs are refused. No historical price is converted or overwritten.
 
 Each product receives its primary image at position zero, one `Default` variant, and one inventory record. New inventory starts at **10 illustrative units per variant**. The mock color swatches are not real variant definitions and are not expanded into invented size/color combinations. New products are `ACTIVE`; existing status and active flags are preserved.
 
@@ -108,11 +110,11 @@ The seed is **insert-only**: existing matching records are reused without update
 
 All writes are in one transaction after confirming the actual database identity. A transaction-scoped advisory lock serializes these seed scripts; unique database constraints remain the final duplicate guard. A collision with an unrelated concurrent writer aborts the transaction instead of replacing a record.
 
-`db:verify` is read-only at the PostgreSQL transaction level (`SET TRANSACTION READ ONLY`) and uses a repeatable-read snapshot. It checks four seed categories, eight seed products, primary images, default variants/SKUs, USD current/compare-at prices, foreign-key relationships, and inventory records. It also checks for negative inventory anywhere in the development catalog. Its report distinguishes whole-database totals from seed-owned counts, so unrelated records are allowed. Existing stock need not equal 10 because the seed must preserve adjustments.
+`db:verify` is read-only at the PostgreSQL transaction level (`SET TRANSACTION READ ONLY`) and uses a repeatable-read snapshot. It checks four seed categories, eight seed products, primary images, default variants/SKUs, INR current/compare-at paise prices, foreign-key relationships, and inventory records. It also checks for negative inventory anywhere in the development catalog. Its report distinguishes whole-database totals from seed-owned counts, so unrelated records are allowed. Existing stock need not equal 10 because the seed must preserve adjustments.
 
 The verifier emits a SHA-256 fingerprint of the ordered seeded records (including IDs, timestamps, and stock) and whole-table counts. To confirm idempotency, run seed + verify twice. The second seed should create zero rows, and both verification fingerprints and counts should match when no independent writes occur between runs.
 
-`db:test-seed` runs database-free checks for decimal currency conversion, unique seed identifiers, USD semantics, and refusal of wrong-database/production targets. Operational failures use sanitized error codes rather than raw connection errors, so credentials are not included in CLI output.
+`db:test-seed` runs database-free checks for decimal currency conversion, versioned seed identifiers, INR paise semantics, and refusal of wrong-database/production targets. Operational failures use sanitized error codes rather than raw connection errors, so credentials are not included in CLI output.
 
 ## Database-backed storefront
 
@@ -120,7 +122,7 @@ The verifier emits a SHA-256 fingerprint of the ordered seeded records (includin
 
 `src/lib/server/catalog.ts` is protected by `server-only`. It opens a repeatable-read, read-only transaction, confirms `commercehub_dev/public`, and selects categories, `ACTIVE` products, ordered images, active variants, stored prices/currencies, and inventory. SQL filters exclude draft/archived products and inactive variants; the mapper also checks status defensively. No database record is modified to make it public. Categories with no displayable public products are omitted. Active products without an active priced variant are not displayed; products without stock remain visible as unavailable.
 
-`src/types/catalog.ts` contains plain DTO contracts. Dates become ISO strings; all money stays in integer minor units. `src/lib/catalog.ts` formats prices using each currency's minor-unit precision (including JPY/KWD), sorts by stored prices or creation times, and keeps mixed-currency bag subtotals separate rather than inventing conversions. A deterministic available/default variant supplies the product card price; quick views allow choosing other active variants. The bag uses actual variant IDs and limits quantity to the fetched stock snapshot. It is still a session-only demo, without reservation, authentication, or payment functionality.
+`src/types/catalog.ts` contains plain DTO contracts. Dates become ISO strings; all money stays in integer minor units. `src/lib/catalog.ts` formats prices using each currency's minor-unit precision (including JPY/KWD), sorts by stored prices or creation times, and excludes legacy non-INR variants from sellable bags rather than inventing conversions. A deterministic available/default variant supplies the product card price; quick views allow choosing other active variants. The bag uses actual variant IDs and limits quantity to the fetched stock snapshot. It is still a session-only demo, without reservation, authentication, or payment functionality.
 
 Category photography remains editorial presentation art keyed by the queried category slug; it does not supply category identities or mock catalog records. Unknown categories use a queried product image. Product images come from SQL; missing or unconfigured external image URLs use an explicit "Image unavailable" asset. Only local image paths are rendered until remote image sources are deliberately configured. The schema has no real color swatches or bestseller rankings, so these are not reconstructed from the old mocks; sale badges are derived from stored compare-at amounts.
 
@@ -144,3 +146,146 @@ The last command is read-only and confirms all eight seeded rows are `ACTIVE`, c
 - [Prisma 7 prerequisites and driver adapter setup](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7)
 - [Prisma config](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference)
 - [Custom SQL migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/unsupported-database-features)
+
+## INR-only commerce cutover
+
+New product variants, public catalog, cart additions/previews, checkout quotes,
+orders and gateway order creation use INR. Money is stored as integer paise:
+100 paise = INR 1.00. Razorpay POST amounts are sent unchanged in paise, not
+multiplied a second time. New provider orders below 100 paise are rejected.
+INR uses en-IN rupee formatting and Indian digit grouping. Historical USD screens
+use their stored currency with the existing formatter. Auth emails contain no
+prices, so no currency-bearing email template needs changing. New address forms
+default to India; existing saved shipping snapshots retain their own country.
+
+### Explicit INR v1 price book
+
+These are independent catalog list prices, not exchange-rate conversions. The
+source of truth is src/data/products.ts in integer paise. Confirm these business
+prices before production import.
+
+| Product | New INR list price | Stored paise | Compare-at INR |
+| --- | ---: | ---: | ---: |
+| Studio Wireless Headphones | 2,999 | 299900 | 3,999 |
+| Arc Lounge Chair | 18,999 | 1899900 | — |
+| Everyday Carry Backpack | 2,499 | 249900 | — |
+| Everyday Runner | 3,499 | 349900 | 4,499 |
+| Lowline Lounge Sofa | 42,999 | 4299900 | — |
+| Daybreak Analog Watch | 4,999 | 499900 | — |
+| Soundroom Speaker | 3,999 | 399900 | — |
+| Evening Task Lamp | 1,799 | 179900 | — |
+
+The prepared seed creates new *-inr-v1 product slugs and CH-INR-V1-* SKUs. It never
+updates legacy USD prices or links old order items to new variants. Existing
+conflicts abort the whole seed rather than overwriting rows. New inventory starts
+at zero so the cutover cannot duplicate physical stock from old SKUs; actual stock
+must be allocated in a separate reviewed operation. Existing stock is never reset.
+The seed remains restricted to commercehub_dev and refuses production; it is not a
+production importer and is never part of the build/deployment command.
+
+### Historical boundary and payment recovery
+
+Old USD catalog variants are filtered from the public catalog and are unavailable
+for new cart operations. Existing cart lines may be removed but never interpreted
+as INR. New checkout rejects USD and mixed-currency carts. The quote-policy version
+is foundation-inr-preview-v2, invalidating stale quotes. Existing idempotency keys
+are resolved before repricing: replay returns the original immutable USD order,
+not a newly priced INR replacement. Original Order/OrderItem/PaymentAttempt values,
+IDs, currencies and amounts are never rewritten by this cutover.
+
+Payment initiation and POST /orders accept INR only, including the atomic attempt
+reservation. A historical USD order cannot start a new payment attempt. Existing
+USD captures still pass signature/authoritative provider verification against
+exact stored order/attempt currency, IDs and amounts. Durable evidence, settlement,
+webhook replay and authenticated recovery support that stored legacy currency;
+no capture can cross currencies. Historical payment screens are recovery-only and
+never open a USD checkout. Provider GET receipt lookup can recover a prior USD
+order mapping but cannot create a replacement order. Row locks, stock transactions,
+idempotency, request limits, throttles and both payment feature flags are preserved.
+
+### Schema, isolated database and deployment
+
+No schema change or new SQL migration is required: ProductVariant already defaults
+to INR, and all monetary rows already store integer minor amounts plus currency.
+A table-wide INR CHECK or bulk currency UPDATE would break historical data and is
+intentionally absent. New application creation paths enforce INR; administrative
+SQL writers must follow the same policy. All five approved migration files and
+fingerprints remain unchanged. The isolated acceptance runner now creates INR
+fixtures in a fresh namespace against the existing schema; old USD fixtures remain
+untouched. No migration-history fabrication or new database requirement is added.
+
+No seed, database validation query, migration, record update, payment or deployment
+was executed for this implementation. Non-mutating validation uses Prisma schema
+validation and local migration fingerprints, not a live migration/status command.
+
+Remaining rollout steps, each separately reviewed/authorized:
+
+1. Confirm the INR list prices and stock-allocation plan. Prepare a transactional,
+   create-only production catalog import using these versioned identities, with
+   explicit identity/role guards and a dry-run plan. Do not use the dev-only seed
+   on production or reprice legacy variants in place.
+2. Populate the isolated test project with approved INR fixtures/catalog stock and
+   rerun the INR acceptance suite. Existing historical USD fixture rows need no
+   reset. Verify a legacy USD read/replay/recovery alongside a new INR order.
+3. Validate domestic INR Checkout/UPI/test-card flows using rzp_test credentials,
+   the exact configured application origin, and a reachable HTTPS webhook with
+   the matching signing secret. Test lost callbacks, provider replay, expiry and
+   recovery without issuing a duplicate order or inventory decrement.
+4. For Vercel, review the linked project/environment and scoped database URL,
+   auth origin/secrets, Razorpay test keys and webhook secret. Keep both payment
+   flags false in preview and production initially. Build with prisma generate
+   and next build; no migrate/seed/reset belongs in this release's build command.
+   The public flag is build-time configuration: enabling it later needs a newly
+   reviewed build. Keep historical USD recovery enabled in the deployed code.
+5. Review shipping/tax preview policy before any commercial launch. This currency
+   cutover does not approve tax, shipping, refunds, catalog prices or stock.
+
+[Razorpay amount/currency contract](https://github.com/razorpay/markdown-docs/blob/master/api/orders/create.md)
+requires currency subunits; the adapter now sends exact INR paise.
+
+Implementation validation: the full offline suite passed 200 top-level tests;
+the synthetic server-payment wrapper passed all 10 cases, including historical
+USD capture/replay/recovery, cross-currency rejection and exact INR paise POSTs.
+The production build, TypeScript, ESLint, schema validation, syntax checks and
+all five migration fingerprints passed. No live database operation was run.
+A final focused regression pass is recorded with the completion report.
+
+Files changed for this cutover: src/lib/commerce-currency.ts; src/data/products.ts;
+prisma/catalog.ts, seed.ts, seed.test.ts, verify-seed.ts and verify-storefront.ts;
+public catalog query/mapping/formatting and catalog tests; cart mapper/fixtures/tests;
+order pricing, Prisma creation guard and order tests; payment initiation, gateway,
+verification, settlement, webhook/recovery dependencies and currency fixtures;
+checkout fields/cart copy/payment UI and the owned payment page; PostgreSQL/browser
+fixture scripts and isolated import diagnostic; README, .env.example and current
+commerce/database guides. Schema models, approved migration SQL/fingerprints and
+unrelated existing work are preserved. Auth emails carry no monetary values.
+
+Before allocating INR stock, review pending USD orders and captured payments;
+do not clone old inventory quantities or allocate units still needed for legacy
+settlement. The current application will intentionally show no sellable legacy
+USD catalog if the new INR records/stock have not yet been provisioned.
+
+Deployment note: the existing public-catalog database identity guard still expects
+commercehub_dev/public. Confirm the intended Vercel production database policy
+before provisioning/importing catalog data; do not silently relax that guard,
+reuse the isolated commercehub_test URL, or bypass the development seed's target
+restrictions. This INR batch changes currency policy, not database authorization.
+
+Final focused commerce regression pass: all 159 top-level tests passed after the
+shared INR policy imports and legacy-recovery updates. This includes the wrapper
+executing all 10 synthetic server-payment cases. Both application payment flags
+remain disabled; no live INR acceptance suite, seed, import or deployment ran.
+
+Cutover sequencing: drain/disable old checkout writers while switching deployed
+versions. A stale browser quote is rejected by the new INR policy, but an old
+application instance must not remain a writer after the cutover. Do not perform
+a mixed-version rollout that continues creating USD orders through old code.
+
+Final build verification: the completed source tree passed compilation, TypeScript
+and all 22 static routes using a temporary cleanDistDir=false validation override.
+Standard repeat builds hit OneDrive EPERM while unlinking an old generated .next
+build-ID directory (including an elevated retry). The supported override skipped
+only old-output cleanup; next.config.ts was restored byte-for-byte afterwards and
+has no diff. No permanent build/deployment configuration change was introduced.
+Use a clean CI/checkout build directory for Vercel release validation; do not treat
+this Windows/OneDrive artifact-cleanup issue as a reason to relax application guards.

@@ -21,7 +21,7 @@ function setup(production = false) {
     value.count++; limits.set(key, value);
     return { allowed: value.count <= rule.max, retryAfter: value.count <= rule.max ? null : Math.ceil((value.expires - Date.now()) / 1000) };
   };
-  const auth = createCustomerAuth(config, memoryAdapter(database), consume);
+  const auth = createCustomerAuth(config, memoryAdapter(database), consume, async () => {});
   const deps = { config: () => config, handler: (request: Request) => auth.handler(request), consume };
   const request = (path: string, body?: unknown, cookie?: string, extra?: Record<string, string>) => new Request(`${config.origin}/api/auth/${path}`, {
     method: body === undefined ? "GET" : "POST", headers: { Origin: config.origin, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin", ...(cookie ? { Cookie: cookie } : {}), ...extra },
@@ -149,7 +149,7 @@ test("unavailable throttle or auth database fails closed without raw errors", as
 test("Better Auth's global/IP limiter is enabled in both development and production", async () => {
   for (const production of [false, true]) {
     const { config, request } = setup(production);
-    const auth = createCustomerAuth(config, memoryAdapter({ user: [], account: [], session: [], verification: [] }), async () => ({ allowed: false, retryAfter: 60 }));
+    const auth = createCustomerAuth(config, memoryAdapter({ user: [], account: [], session: [], verification: [] }), async () => ({ allowed: false, retryAfter: 60 }), async () => {});
     const result = await handleCustomerAuth(request("sign-in/email", { email: "customer@example.com", password }), {
       config: () => config, handler: forwarded => auth.handler(forwarded),
       consume: async () => ({ allowed: true, retryAfter: null }),

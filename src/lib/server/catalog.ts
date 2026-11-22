@@ -1,6 +1,7 @@
 import "server-only";
 import { getPrisma } from "../prisma";
 import { loadCatalog } from "../catalog-mapper";
+import { PRODUCTION_DATABASE, publicDeployment } from "../deployment-policy";
 
 export async function getPublicCatalog() {
   return loadCatalog(async () => getPrisma().$transaction(async (tx) => {
@@ -8,15 +9,15 @@ export async function getPublicCatalog() {
     const [database] = await tx.$queryRaw<{ name: string; schema: string }[]>`
       SELECT current_database() AS name, current_schema() AS schema
     `;
-    if (database?.name !== "commercehub_dev" || database.schema !== "public") {
+    if (database?.name !== (publicDeployment(process.env) ? PRODUCTION_DATABASE : "commercehub_dev") || database.schema !== "public") {
       throw new Error("Unexpected catalog database.");
     }
     const categories = await tx.category.findMany({
-      where: { products: { some: { status: "ACTIVE", variants: { some: { isActive: true } } } } },
+      where: { products: { some: { status: "ACTIVE", variants: { some: { isActive: true, currency: "INR" } } } } },
       select: { id: true, slug: true, name: true, description: true }, orderBy: { name: "asc" },
     });
     const products = await tx.product.findMany({
-      where: { status: "ACTIVE", variants: { some: { isActive: true } } },
+      where: { status: "ACTIVE", variants: { some: { isActive: true, currency: "INR" } } },
       select: { id: true, slug: true, name: true, description: true, brand: true,
         categoryId: true, status: true, createdAt: true }, orderBy: [{ createdAt: "desc" }, { slug: "asc" }],
     });
@@ -26,7 +27,7 @@ export async function getPublicCatalog() {
       select: { id: true, productId: true, url: true, altText: true, position: true }, orderBy: { position: "asc" },
     });
     const variants = await tx.productVariant.findMany({
-      where: { productId: { in: productIds }, isActive: true },
+      where: { productId: { in: productIds }, isActive: true, currency: "INR" },
       select: { id: true, productId: true, sku: true, name: true, priceMinor: true,
         compareAtPriceMinor: true, currency: true, isActive: true }, orderBy: { sku: "asc" },
     });

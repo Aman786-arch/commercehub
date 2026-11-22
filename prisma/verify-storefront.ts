@@ -24,7 +24,7 @@ void runDatabaseScript(async (client) => {
       assert(dto);
       assert(dto.images.length > 0 && dto.variants.length > 0);
       assert(dto.stock >= 0);
-      assert.equal(dto.currency, "USD");
+      assert.equal(dto.currency, "INR");
     }
 
     const url = new URL(process.argv[2] ?? "http://localhost:3000");

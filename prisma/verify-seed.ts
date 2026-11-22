@@ -65,7 +65,7 @@ void runDatabaseScript(async (client) => {
       assert.equal(variants.length, 1);
       const variant = variants[0];
       assert.equal(variant.name, "Default");
-      assert.equal(variant.currency, "USD");
+      assert.equal(variant.currency, "INR");
       assert.equal(variant.priceMinor, expected.priceMinor);
       assert.equal(variant.compareAtPriceMinor, expected.compareAtPriceMinor);
       assert.equal(variant.productId, product.id);
@@ -83,6 +83,6 @@ void runDatabaseScript(async (client) => {
     const fingerprint = createHash("sha256").update(JSON.stringify({ categories, products, images, variants: allVariants, inventories, totals })).digest("hex");
     return { database: "commercehub_dev", totals, seeded, fingerprint, prices };
   }, { isolationLevel: "RepeatableRead", timeout: 30_000, maxWait: 10_000 });
-  console.log("PASS: Read-only catalog verification, relationships, USD prices, and nonnegative inventory.");
+  console.log("PASS: Read-only catalog verification, relationships, INR prices, and nonnegative inventory.");
   console.log(JSON.stringify(report, null, 2));
 });

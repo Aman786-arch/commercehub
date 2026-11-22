@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <title>CommerceHub CH monogram</title>
+  <rect width="64" height="64" rx="12" fill="#2d2520"/>
+  <path d="M30 17v9h-3c-1-5-3-7-7-7-5 0-8 5-8 13s3 13 8 13c4 0 7-3 8-7h3c-1 7-5 11-12 11C10 49 5 42 5 32s6-17 15-17c3 0 6 1 8 3l1-1Z" fill="#f8f5ef"/>
+  <path d="M35 17h9v3h-2v10h10V20h-2v-3h9v3h-2v24h2v3h-9v-3h2V34H42v10h2v3h-9v-3h2V20h-2Z" fill="#f8f5ef"/>
+  <path d="M25 54h14" stroke="#d3bd95" stroke-width="2"/>
+</svg>

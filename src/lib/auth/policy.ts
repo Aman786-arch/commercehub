@@ -21,6 +21,7 @@ export function authEnvironment(env: NodeJS.ProcessEnv): AuthEnvironment {
   if (url.username || url.password || url.pathname !== "/" || url.search || url.hash ||
       !["https:", "http:"].includes(url.protocol) ||
       (production && url.protocol !== "https:") ||
+      (production && (["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].includes(url.hostname) || (url.port && url.port !== "443"))) ||
       (url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))) {
     throw new AuthConfigurationError("Authentication requires an HTTPS origin; HTTP is allowed only on local development hosts.");
   }

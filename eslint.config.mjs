@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "src/generated/prisma/**",
+    // Local QA scripts, screenshots, and generated Chrome profiles.
+    ".local/**",
   ]),
 ]);
 

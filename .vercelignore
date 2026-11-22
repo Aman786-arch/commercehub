@@ -1,0 +1,19 @@
+# Private local material must never enter a CLI upload.
+.env*
+!.env.example
+.local/
+.next/
+node_modules/
+.git/
+.codex/
+.agents/
+.vercel/
+*.tsbuildinfo
+# These are operator/test utilities, never application entry points.
+scripts/
+prisma/seed.ts
+prisma/dev-database.ts
+prisma/verify-seed.ts
+prisma/verify-storefront.ts
+**/*.test.ts
+**/*.test.mjs
