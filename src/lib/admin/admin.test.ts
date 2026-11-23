@@ -81,7 +81,7 @@ function inventoryStore() {
   let quantity = 2, failAudit = false, ownerVerified = true; let role = "CATALOG"; const audits = new Map<string, { requestHash: string; result: unknown }>();
   const tx = {
     $queryRaw: async (parts: TemplateStringsArray, ...values: unknown[]) => { const sql = parts.join("?"); if (sql.includes("current_database")) return [{ name: "commercehub_production" }]; if (sql.includes('"AdminMembership"')) return role ? [{ role, ownerVerified }] : []; if (sql.includes('FROM public."AdminAudit"')) return audits.has(String(values[1])) ? [audits.get(String(values[1]))] : []; return []; },
-    $executeRaw: async (_parts: TemplateStringsArray, ...values: unknown[]) => { if (failAudit) throw Error("AUDIT_WRITE_FAILED"); audits.set(String(values[1]), { requestHash: String(values[4]), result: JSON.parse(String(values[7])) }); return 1; },
+    $executeRaw: async (parts: TemplateStringsArray, ...values: unknown[]) => { if (parts.join("").includes("SET TRANSACTION READ ONLY")) return 0; if (failAudit) throw Error("AUDIT_WRITE_FAILED"); audits.set(String(values[1]), { requestHash: String(values[4]), result: JSON.parse(String(values[7])) }); return 1; },
     inventory: { findFirst: async () => ({ id: randomUUID(), quantity }), update: async ({ data }: { data: { quantity: number } }) => { quantity = data.quantity; } },
   };
   const db = { $transaction: async (work: (tx: unknown) => Promise<unknown>) => { const before = quantity; const saved = new Map(audits); try { return await work(tx); } catch (e) { quantity = before; audits.clear(); for (const [k, v] of saved) audits.set(k, v); throw e; } } } as unknown as PrismaClient;
@@ -106,6 +106,21 @@ test("all admin reads and writes remain closed without a verified OWNER even for
   await assert.rejects(() => s.repo.session(userId), /OWNER assignment/);
   await assert.rejects(() => s.repo.adjustInventory(userId, { operationId: randomUUID(), variantId, delta: 1, expectedQuantity: 2, reason: "Receive" }), /OWNER assignment/);
   assert.equal(s.quantity(), 2); assert.equal(s.audits.size, 0);
+});
+test("staff authorization works with SELECT-only membership privileges and read transactions are read-only", async () => {
+  let readOnly = false;
+  const tx = {
+    $executeRaw: async (sql: TemplateStringsArray) => { if (sql.join("").includes("SET TRANSACTION READ ONLY")) readOnly = true; return 0; },
+    $queryRaw: async (parts: TemplateStringsArray) => {
+      const sql = parts.join("?");
+      if (sql.includes('"AdminMembership"') && /FOR\s+(?:KEY\s+)?SHARE|FOR\s+UPDATE/i.test(sql)) throw Object.assign(new Error("Membership UPDATE privilege forbidden"), { code: "42501" });
+      if (sql.includes("current_database")) return [{ name: "commercehub_production" }];
+      assert(readOnly); return [{ role: "OWNER", ownerVerified: true }];
+    },
+  };
+  const db = { $transaction: async (work: (tx: unknown) => Promise<unknown>) => work(tx) } as unknown as PrismaClient;
+  assert.deepEqual(await new AdminRepository(() => db).session(userId), { role: "OWNER" });
+  assert(readOnly);
 });
 test("admin publication matches JSONB snapshots regardless of key order and rejects changed images, prices or identities", () => {
   const p = { id: randomUUID(), name: "Catalog item", slug: "catalog-item", brand: "", description: "", categoryId: randomUUID(), status: "ACTIVE", createdAt: new Date() };

@@ -21,7 +21,7 @@ export class AdminRepository {
     if (identity?.name !== this.databaseName || !["commercehub_production", "commercehub_dev"].includes(identity.name)) throw new AdminError("Storefront database rejected.", 503);
     const rows = await tx.$queryRaw<{ role: AdminRole; ownerVerified: boolean }[]>`SELECT m.role,
       EXISTS(SELECT 1 FROM public."AdminMembership" owner JOIN public."User" u ON u.id=owner."userId" WHERE owner.role='OWNER' AND u."emailVerified"=true) AS "ownerVerified"
-      FROM public."AdminMembership" m WHERE m."userId" = ${userId}::uuid FOR SHARE OF m`;
+      FROM public."AdminMembership" m WHERE m."userId" = ${userId}::uuid`;
     if (rows[0]?.ownerVerified !== true) throw new AdminError("A verified OWNER assignment is required before administration can open.", 403);
     const actor = { id: userId, role: rows[0]?.role };
     if (!actor.role) throw new AdminError("Staff access required.", 403);
@@ -29,7 +29,10 @@ export class AdminRepository {
     return actor;
   }
   async read<T>(userId: string, action: AdminAction, work: (tx: Tx, actor: AdminActor) => Promise<T>) {
-    return this.database().$transaction(async tx => work(tx, await this.actor(tx, userId, action)), { isolationLevel: "RepeatableRead", timeout: 15000 });
+    return this.database().$transaction(async tx => {
+      await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+      return work(tx, await this.actor(tx, userId, action));
+    }, { isolationLevel: "RepeatableRead", timeout: 15000 });
   }
   private async write(userId: string, permission: AdminAction, action: string, operationId: string, resourceId: string, payload: unknown,
     work: (tx: Tx) => Promise<{ before: unknown; after: unknown; result: Record<string, unknown> }>) {
