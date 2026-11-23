@@ -1,6 +1,7 @@
 
 import { getPrisma } from "@/lib/prisma";
 import { paymentsEnabled } from "@/lib/payments/feature";
+import { paymentCredentials } from "@/lib/payments/configuration";
 import { fetchRazorpayPayment } from "@/lib/payments/razorpay";
 import {
   recordVerifiedCapture,
@@ -74,10 +75,9 @@ export async function POST(request: Request) {
 
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
-  if (
-    !secret ||
-    !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_")
-  ) {
+  let configured = false;
+  try { paymentCredentials(); configured = !!secret; } catch { /* Fail closed before reading the body or using the database. */ }
+  if (!configured || !secret) {
     return Response.json(
       { error: "Webhook unavailable." },
       { status: 503 }

@@ -4,13 +4,13 @@ import { calculateAvailableStock, type CartVariant } from "@/lib/cart/mapper";
 import type { CartInputItem } from "@/types/cart";
 import type { CheckoutQuote, OrderLine } from "@/types/order";
 import { OrderError } from "./policy";
-import { publicDeployment } from "../deployment-policy";
+import { publicDeployment, livePurchasingEnabled } from "../deployment-policy";
 
 export type CheckoutVariant = CartVariant & { product: CartVariant["product"] & { id: string } };
 export const PRICING_POLICY = "foundation-inr-preview-v2";
 export const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export function priceCheckout(owner: string, items: CartInputItem[], variants: CheckoutVariant[]): CheckoutQuote {
-  if (publicDeployment(process.env)) throw new OrderError("This portfolio does not accept purchases or new orders. Your existing order history remains available.", 409);
+  if (publicDeployment(process.env) && !livePurchasingEnabled(process.env)) throw new OrderError(process.env.COMMERCEHUB_CHECKOUT_PAUSED === "true" ? "New purchases are paused. Your existing order history and payment recovery remain available." : "This portfolio does not accept purchases or new orders. Your existing order history remains available.", 409);
   return calculateCheckoutQuote(owner, items, variants);
 }
 

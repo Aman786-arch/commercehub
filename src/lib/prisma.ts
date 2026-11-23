@@ -2,7 +2,7 @@ import "server-only";
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
-import { assertPortfolioEnvironment, assertVercelEnvironment, publicDeployment } from "./deployment-policy";
+import { assertStorefrontEnvironment, assertVercelEnvironment, publicDeployment } from "./deployment-policy";
 import { verifyProductionConnection, type GuardConnection } from "./production-database";
 import pgPackage from "pg/package.json";
 
@@ -21,7 +21,7 @@ export function getPrisma(): PrismaClient {
     const [major, minor] = pgPackage.version.split(".").map(Number);
     if (!(major > 8 || (major === 8 && minor >= 20))) throw new Error("Production requires pg with awaited onConnect verification.");
     if (process.env.VERCEL === "1") assertVercelEnvironment(process.env);
-    else assertPortfolioEnvironment(process.env);
+    else assertStorefrontEnvironment(process.env);
     if (globalForPrisma.commerceHubPrisma) throw new Error("Production Prisma injection forbidden.");
   }
   if (prisma) return prisma;

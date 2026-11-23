@@ -5,6 +5,7 @@ import { settlementCurrency } from "@/lib/commerce-currency";
 import { getPrisma } from "@/lib/prisma";
 import { fetchRazorpayPayment, fetchRazorpayOrderPayments, findRazorpayOrder } from "./razorpay";
 import { prismaPaymentStore } from "./prisma-store";
+import { paymentCredentials } from "./configuration";
 import { verifyCapturedPayment } from "./verification";
 import type { SettlementResult } from "./prisma-settlement";
 import {
@@ -76,14 +77,7 @@ async function loadStoredPayment(
 
 export function checkoutVerificationDependencies():
   VerificationDependencies {
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
-
-  if (
-    !process.env.RAZORPAY_KEY_ID?.startsWith("rzp_test_") ||
-    !keySecret
-  ) {
-    throw new Error("PAYMENT_CONFIGURATION_UNAVAILABLE");
-  }
+  const { keySecret } = paymentCredentials();
 
   return {
     keySecret,

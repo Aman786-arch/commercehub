@@ -1,6 +1,6 @@
 import { COMMERCE_CURRENCY } from "./commerce-currency";
 import type { CatalogDTO, VariantDTO } from "../types/catalog";
-import { publicDeployment } from "./deployment-policy";
+import { publicDeployment, livePurchasingEnabled } from "./deployment-policy";
 import { approvedPortfolioPrice } from "./portfolio-catalog";
 
 // Presentation art only: category identities, names, and membership come from SQL.
@@ -32,8 +32,9 @@ export function mapCatalog(rows: CatalogRows): CatalogDTO {
   const products: CatalogDTO["products"] = [];
   for (const row of rows.products) {
     if (row.status !== "ACTIVE" || !rows.categories.some((category) => category.id === row.categoryId)) continue;
-    const portfolio = publicDeployment(process.env);
-    const variants: VariantDTO[] = rows.variants.filter((variant) => variant.productId === row.id && variant.isActive && variant.currency === COMMERCE_CURRENCY && (!portfolio || approvedPortfolioPrice(variant) || rows.managedVariants?.some(v => v.id === variant.id && v.productId === row.id && v.sku === variant.sku && v.name === variant.name && v.priceMinor === variant.priceMinor && v.compareAtPriceMinor === variant.compareAtPriceMinor && v.currency === variant.currency && v.isActive === variant.isActive)))
+    const deployed = publicDeployment(process.env);
+    const portfolio = deployed && !livePurchasingEnabled(process.env);
+    const variants: VariantDTO[] = rows.variants.filter((variant) => variant.productId === row.id && variant.isActive && variant.currency === COMMERCE_CURRENCY && (!deployed || approvedPortfolioPrice(variant) || rows.managedVariants?.some(v => v.id === variant.id && v.productId === row.id && v.sku === variant.sku && v.name === variant.name && v.priceMinor === variant.priceMinor && v.compareAtPriceMinor === variant.compareAtPriceMinor && v.currency === variant.currency && v.isActive === variant.isActive)))
       .map((variant) => ({ id: variant.id, sku: variant.sku, name: variant.name,
         priceMinor: variant.priceMinor, compareAtPriceMinor: variant.compareAtPriceMinor,
         currency: variant.currency, stock: portfolio ? 0 : rows.inventory.find((item) => item.variantId === variant.id)?.quantity ?? 0,

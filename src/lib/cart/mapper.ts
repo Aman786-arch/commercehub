@@ -1,7 +1,7 @@
 import { COMMERCE_CURRENCY } from "../commerce-currency";
 import type { CartDTO, CartInputItem, CartLine } from "@/types/cart";
 import { MAX_QUANTITY } from "./policy";
-import { publicDeployment } from "../deployment-policy";
+import { publicDeployment, livePurchasingEnabled } from "../deployment-policy";
 
 export type CartVariant = {
   id: string; sku: string; name: string; isActive: boolean; priceMinor: number; currency: string;
@@ -14,7 +14,7 @@ function publishedVariant(variant: CartVariant | undefined): variant is CartVari
   return true;
 }
 export function availableStock(variant: CartVariant | undefined) {
-  if (publicDeployment(process.env)) return 0;
+  if (publicDeployment(process.env) && !livePurchasingEnabled(process.env)) return 0;
   return calculateAvailableStock(variant);
 }
 /** Pure inventory calculation for explicitly isolated services. Storefront callers retain availableStock. */

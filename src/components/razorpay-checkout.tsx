@@ -3,6 +3,7 @@
 
 import Script from "next/script";
 import { useRef, useState } from "react";
+import { readyCheckout } from "@/lib/payments/checkout-contract";
 
 type CheckoutResponse = {
   razorpay_payment_id: string;
@@ -38,6 +39,7 @@ type PaymentState =
   | "error";
 
 type InitiateResponse = {
+  mode?: "test" | "live";
   status: "READY" | "PENDING_RECONCILIATION";
   gatewayOrderId?: string;
   amountMinor?: number;
@@ -66,10 +68,12 @@ export function RazorpayCheckout({
   orderId,
   currency = "INR",
   recoveryOnly = false,
+  mode = "test",
 }: {
   orderId: string;
   currency?: "INR" | "USD";
   recoveryOnly?: boolean;
+  mode?: "test" | "live";
 }) {
   const [state, setState] = useState<PaymentState>(recoveryOnly ? "pending" : "idle");
   const [message, setMessage] = useState("");
@@ -111,12 +115,7 @@ export function RazorpayCheckout({
       }
 
       if (
-        data.status !== "READY" ||
-        !data.gatewayOrderId ||
-        !Number.isSafeInteger(data.amountMinor) ||
-        (data.amountMinor ?? 0) <= 0 ||
-        data.currency !== "INR" ||
-        !data.keyId?.startsWith("rzp_test_") ||
+        !readyCheckout(data, mode) ||
         !window.Razorpay
       ) {
         throw new Error("Invalid checkout configuration.");

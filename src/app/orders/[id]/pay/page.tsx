@@ -3,10 +3,13 @@ import { formatPrice } from "@/lib/catalog";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { currentCustomer } from "@/lib/auth/session";
+import { currentCustomerSession } from "@/lib/auth/session";
+import { connection } from "next/server";
+import { CustomerArea } from "@/components/customer-area";
+import { configuredPaymentMode } from "@/lib/payments/configuration";
 import { getPrisma } from "@/lib/prisma";
 import { RazorpayCheckout } from "@/components/razorpay-checkout";
-import { paymentsEnabled } from "@/lib/payments/feature";
+import { paymentsEnabled, paymentInitiationEnabled } from "@/lib/payments/feature";
 
 
 
@@ -15,7 +18,9 @@ async function OrderPaymentDetails({
 }: {
   orderId: string;
 }) {
-  const customer = await currentCustomer();
+  await connection();
+  const session = await currentCustomerSession();
+  const customer = session?.user;
 
   if (!customer) {
     return (
@@ -82,11 +87,11 @@ async function OrderPaymentDetails({
 
   const eligible =
     order.status === "PENDING_PAYMENT" &&
-    !expired &&
+    !expired && paymentInitiationEnabled() &&
     order.currency === "INR";
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
+    <CustomerArea ownerId={customer.id} sessionId={session!.sessionId}><div className="mx-auto w-full max-w-2xl space-y-6">
       <div className="rounded-3xl border border-neutral-200 bg-white p-6 text-neutral-900 shadow-sm sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">
           CommerceHub
@@ -148,9 +153,9 @@ async function OrderPaymentDetails({
       {!paymentsEnabled() ? (
         <div className="rounded-2xl bg-white p-6 text-center text-neutral-900"><h2 className="text-lg font-semibold">Payments are unavailable</h2><p className="mt-3">This portfolio does not process payments or fulfill purchases. Existing order amounts and statuses remain visible.</p><Link href="/orders" className="mt-5 inline-block text-blue-600">View my orders</Link></div>
       ) : eligible ? (
-        <RazorpayCheckout orderId={order.id} />
+        <RazorpayCheckout orderId={order.id} mode={configuredPaymentMode()} />
       ) : order.currency === "USD" || order.currency === "INR" ? (
-        <RazorpayCheckout orderId={order.id} currency={order.currency} recoveryOnly />
+        <RazorpayCheckout orderId={order.id} currency={order.currency} recoveryOnly mode={configuredPaymentMode()} />
       ) : (
         <div className="rounded-2xl bg-white p-6 text-center text-neutral-900">
           <h2 className="text-lg font-semibold">
@@ -173,7 +178,7 @@ async function OrderPaymentDetails({
           </Link>
         </div>
       )}
-    </div>
+    </div></CustomerArea>
   );
 }
 

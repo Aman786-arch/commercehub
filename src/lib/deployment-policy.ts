@@ -59,11 +59,40 @@ export function assertPortfolioEnvironment(env: NodeJS.ProcessEnv) {
   return productionTarget(env);
 }
 
-/** All Vercel environments use the portfolio policy; never share production DB with previews. */
+/** Explicit future activation contract; never inferred from a key or a UI flag. */
+export function assertLiveCheckoutEnvironment(env: NodeJS.ProcessEnv) {
+  requirePolicy(env.COMMERCEHUB_CHECKOUT_MODE === "razorpay-live-v1", "explicit live checkout mode");
+  requirePolicy(env.VERCEL === "1" && env.VERCEL_ENV === "production" && env.NODE_ENV === "production", "live Vercel production target");
+  requirePolicy(env.BETTER_AUTH_URL === PRODUCTION_ORIGIN, "canonical live checkout origin");
+  requirePolicy(!env.AUTH_TRUSTED_IP_HEADER, "reviewed live proxy identity");
+  requirePolicy(!env.COMMERCEHUB_CHECKOUT_PAUSED || ["true", "false"].includes(env.COMMERCEHUB_CHECKOUT_PAUSED), "checkout pause switch");
+  requirePolicy(env.COMMERCEHUB_PAYMENTS_ENABLED === "true" && env.NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED === "true", "both live payment flags");
+  requirePolicy(/^rzp_live_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID ?? "") && (env.RAZORPAY_KEY_SECRET?.length ?? 0) >= 20, "live gateway credentials");
+  requirePolicy((env.RAZORPAY_WEBHOOK_SECRET?.length ?? 0) >= 32 && env.RAZORPAY_WEBHOOK_SECRET !== env.RAZORPAY_KEY_SECRET, "independent live webhook secret");
+  requirePolicy(!Object.keys(env).some(k => env[k] && (/^DEMO_/i.test(k) || /^NEXT_PUBLIC_(?:DEMO_|RAZORPAY_)/i.test(k))), "live demo and public credential isolation");
+  requirePolicy(env.COMMERCEHUB_CATALOG_APPROVAL === CATALOG_APPROVAL, "reviewed INR catalog approval");
+  requirePolicy(!env.COMMERCEHUB_SCHEMA_DATABASE_URL && !env.COMMERCEHUB_SCHEMA_PREPARATION && !env.DIRECT_URL && !env.PRISMA_DATABASE_URL, "runtime-only database credentials");
+  return productionTarget(env);
+}
+
+export function liveCheckoutEnabled(env: NodeJS.ProcessEnv): boolean {
+  try { assertLiveCheckoutEnvironment(env); return true; } catch { return false; }
+}
+
+/** Stop new purchases while preserving verification/webhooks for in-flight funds. */
+export function livePurchasingEnabled(env: NodeJS.ProcessEnv): boolean {
+  return liveCheckoutEnabled(env) && env.COMMERCEHUB_CHECKOUT_PAUSED !== "true";
+}
+
+export function assertStorefrontEnvironment(env: NodeJS.ProcessEnv) {
+  return env.COMMERCEHUB_CHECKOUT_MODE ? assertLiveCheckoutEnvironment(env) : assertPortfolioEnvironment(env);
+}
+
+/** Default portfolio policy; Live requires explicit complete approval. Previews stay isolated. */
 export function assertVercelEnvironment(env: NodeJS.ProcessEnv) {
   requirePolicy(env.VERCEL_ENV === "production", "preview deployments need separate reviewed infrastructure");
   requirePolicy(!env.AUTH_TRUSTED_IP_HEADER, "unreviewed proxy IP header forbidden; use conservative shared throttling");
-  return assertPortfolioEnvironment(env);
+  return assertStorefrontEnvironment(env);
 }
 
 export function prismaDatasource(env: NodeJS.ProcessEnv, args: string[]): string | undefined {

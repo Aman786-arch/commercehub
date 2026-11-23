@@ -1,10 +1,10 @@
 
 import "server-only";
 import { settlementCurrency, COMMERCE_CURRENCY } from "@/lib/commerce-currency";
-import { publicDeployment } from "../deployment-policy";
+import { paymentCredentials } from "./configuration";
 
 function assertGatewayAvailable() {
-  if (publicDeployment(process.env)) throw new RazorpayError("Payments are disabled on this public portfolio.", 503);
+  try { paymentCredentials(); } catch { throw new RazorpayError("Payments disabled: configuration unavailable.", 503); }
 }
 
 export type RazorpayOrder = {
@@ -29,15 +29,14 @@ export async function createRazorpayOrder(
   receipt: string
 ): Promise<RazorpayOrder> {
   assertGatewayAvailable();
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  const { keyId, keySecret } = paymentCredentials();
 
   if (
-    !keyId?.startsWith("rzp_test_") ||
+    !keyId ||
     !keySecret
   ) {
     throw new RazorpayError(
-      "Razorpay test configuration is unavailable.",
+      "Razorpay configuration is unavailable.",
       503
     );
   }
@@ -126,10 +125,9 @@ export async function fetchRazorpayPayment(
     throw new RazorpayError("Invalid payment reference.", 400);
   }
 
-  const keyId = process.env.RAZORPAY_KEY_ID;
-  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+  const { keyId, keySecret } = paymentCredentials();
 
-  if (!keyId?.startsWith("rzp_test_") || !keySecret) {
+  if (!keyId || !keySecret) {
     throw new RazorpayError("Payment configuration unavailable.", 503);
   }
 
@@ -207,8 +205,7 @@ async function readGatewayJson(response: Response): Promise<unknown> {
 }
 async function gatewayRead(path: string): Promise<unknown> {
   assertGatewayAvailable();
-  const id = process.env.RAZORPAY_KEY_ID, secret = process.env.RAZORPAY_KEY_SECRET;
-  if (!id?.startsWith("rzp_test_") || !secret) throw new RazorpayError("Payment configuration unavailable.", 503);
+  const { keyId: id, keySecret: secret } = paymentCredentials();
   try {
     const response = await fetch(`https://api.razorpay.com/v1/${path}`, { method: "GET", redirect: "error", cache: "no-store",
       signal: AbortSignal.timeout(12000), headers: { Authorization: "Basic " + Buffer.from(`${id}:${secret}`).toString("base64") } });

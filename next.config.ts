@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { assertCanonicalProductionOrigin, assertVercelEnvironment, publicDeployment } from "./src/lib/deployment-policy";
+import { assertCanonicalProductionOrigin, assertVercelEnvironment, publicDeployment, liveCheckoutEnabled } from "./src/lib/deployment-policy";
 import { authEnvironment } from "./src/lib/auth/policy";
 import { createVerificationEmailTransport } from "./src/lib/auth/email";
 import { assertDemoStorefrontScope } from "./src/lib/demo/storefront-scope";
@@ -15,7 +15,7 @@ if (process.env.VERCEL === "1") {
 
 const nextConfig: NextConfig = {
   /* config options here */
-  env: publicDeployment(process.env) ? { NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: "false" } : {},
+  env: publicDeployment(process.env) ? { NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: liveCheckoutEnabled(process.env) ? "true" : "false" } : {},
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
