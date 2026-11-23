@@ -1,0 +1,37 @@
+# Install only on the separately authorized Linux demo host; replace example.invalid and cert paths.
+# Include inside nginx http {}. The upstream Node service stays loopback-only.
+limit_req_zone $server_name zone=demo_api:1m rate=5r/s;
+limit_req_zone $server_name zone=demo_hook:1m rate=2r/s;
+limit_conn_zone $server_name zone=demo_conn:1m;
+server {
+    listen 443 ssl;
+    server_name demo-service.example.invalid;
+    ssl_certificate /etc/letsencrypt/live/demo-service.example.invalid/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/demo-service.example.invalid/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    access_log off;
+    error_log /var/log/nginx/demo-error.log crit;
+    client_header_timeout 15s;
+    client_body_timeout 15s;
+    client_max_body_size 8192;
+    limit_conn demo_conn 30;
+    limit_req_status 429;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 25s;
+    proxy_send_timeout 25s;
+    proxy_next_upstream off;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_http_version 1.1;
+    location = /webhooks/razorpay {
+        client_max_body_size 65536;
+        limit_req zone=demo_hook burst=20 nodelay;
+        proxy_pass http://127.0.0.1:3830;
+    }
+    location ~ "^/(session|catalog|cart|checkout|orders|orders/[0-9a-fA-F-]{36}|payments/(initiate|verify|recover))$" {
+        limit_req zone=demo_api burst=20 nodelay;
+        proxy_pass http://127.0.0.1:3830;
+    }
+    location / { return 404; }
+}

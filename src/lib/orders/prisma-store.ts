@@ -1,10 +1,11 @@
 import { COMMERCE_CURRENCY } from "@/lib/commerce-currency";
 import "server-only";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type { OrderDTO, SavedAddress } from "@/types/order";
 import { OrderError, shippingAddress } from "./policy";
-import type { OrderStore, StoredOrder } from "./service";
+import type { OrderStore, StoredOrder, NewOrder } from "./service";
 
 const orderSelection = {
   id: true, userId: true, requestHash: true, activeCheckoutKey: true, status: true, version: true,
@@ -28,11 +29,11 @@ function savedAddress(row: Prisma.AddressGetPayload<{ select: typeof addressSele
   return { id, ...shippingAddress({ ...address, line2: address.line2 ?? "" }) };
 }
 
-export const prismaOrderStore: OrderStore = {
+export function createPrismaOrderStore(database: () => PrismaClient, beforeCreate?: (tx: Prisma.TransactionClient, owner: string, order: NewOrder) => Promise<void>): OrderStore { return {
   async run(owner, work) {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await getPrisma().$transaction(async tx => {
+        return await database().$transaction(async tx => {
           // Same lock as cart writes: checkout sees an atomic cart snapshot.
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cart-owner:${owner}`}, 0))::text`;
           return work({
@@ -45,6 +46,7 @@ export const prismaOrderStore: OrderStore = {
             byActiveKey: async activeCheckoutKey => stored(await tx.order.findFirst({ where: { userId: owner, activeCheckoutKey, snapshotSealed: true }, select: orderSelection })),
             order: async id => stored(await tx.order.findFirst({ where: { id, userId: owner, snapshotSealed: true }, select: orderSelection })),
             create: async data => {
+              if (beforeCreate) await beforeCreate(tx, owner, data);
               const { input, quote, shipping, addressId, requestHash, activeCheckoutKey, expiresAt } = data;
               if (quote.currency !== COMMERCE_CURRENCY || quote.items.some(item => item.currency !== COMMERCE_CURRENCY)) {
                 throw new OrderError("New orders require INR-priced snapshots.", 409);
@@ -70,7 +72,7 @@ export const prismaOrderStore: OrderStore = {
     }
   },
   async history(owner, cursor) {
-    return getPrisma().$transaction(async tx => {
+    return database().$transaction(async tx => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       const anchor = cursor ? await tx.order.findFirst({ where: { id: cursor, userId: owner, snapshotSealed: true }, select: { id: true, createdAt: true } }) : null;
       if (cursor && !anchor) throw new OrderError("Order page not found.", 404);
@@ -80,3 +82,5 @@ export const prismaOrderStore: OrderStore = {
     }, { isolationLevel: "RepeatableRead" });
   },
 };
+}
+export const prismaOrderStore = createPrismaOrderStore(getPrisma);

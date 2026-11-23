@@ -1,0 +1,31 @@
+# Separate review-only virtual host; install after explicit hosting/DNS/TLS authorization.
+# No production credentials and no Vercel Preview guard changes.
+limit_req_zone $server_name zone=demo_review_assets:1m rate=30r/s;
+server {
+    listen 443 ssl;
+    server_name demo-review.example.invalid;
+    ssl_certificate /etc/letsencrypt/live/demo-review.example.invalid/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/demo-review.example.invalid/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log off;
+    error_log /var/log/nginx/demo-review-error.log crit;
+    client_max_body_size 8192;
+    client_header_timeout 15s;
+    client_body_timeout 15s;
+    limit_conn demo_conn 30;
+    limit_req_status 429;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_http_version 1.1;
+    proxy_next_upstream off;
+    proxy_read_timeout 25s;
+    location = /demo { limit_req zone=demo_review_assets burst=100 nodelay; proxy_pass http://127.0.0.1:3000; }
+    location ^~ /_next/static/ { limit_req zone=demo_review_assets burst=100 nodelay; proxy_pass http://127.0.0.1:3000; }
+    location = /_next/image { limit_req zone=demo_review_assets burst=100 nodelay; proxy_pass http://127.0.0.1:3000; }
+    location ^~ /images/ { limit_req zone=demo_review_assets burst=100 nodelay; proxy_pass http://127.0.0.1:3000; }
+    location ~ "^/api/demo/(session|catalog|cart|checkout|orders|orders/[0-9a-fA-F-]{36}|payments/(initiate|verify|recover))$" {
+        limit_req zone=demo_api burst=20 nodelay;
+        proxy_pass http://127.0.0.1:3000;
+    }
+    location / { return 404; }
+}

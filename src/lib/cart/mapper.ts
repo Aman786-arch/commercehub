@@ -15,15 +15,19 @@ function publishedVariant(variant: CartVariant | undefined): variant is CartVari
 }
 export function availableStock(variant: CartVariant | undefined) {
   if (publicDeployment(process.env)) return 0;
+  return calculateAvailableStock(variant);
+}
+/** Pure inventory calculation for explicitly isolated services. Storefront callers retain availableStock. */
+export function calculateAvailableStock(variant: CartVariant | undefined) {
   if (!publishedVariant(variant)) return 0;
   return Math.min(MAX_QUANTITY, Math.max(0, variant.inventory?.quantity ?? 0));
 }
-export function mapCart(items: CartInputItem[], variants: CartVariant[]): CartDTO {
+export function mapCart(items: CartInputItem[], variants: CartVariant[], stockFor = availableStock): CartDTO {
   const byId = new Map(variants.map(variant => [variant.id, variant]));
   const lines: CartLine[] = items.map(item => {
     const variant = byId.get(item.variantId);
     const published = publishedVariant(variant);
-    const stock = availableStock(variant);
+    const stock = stockFor(variant);
     const fulfillableQuantity = Math.min(item.quantity, stock);
     const image = published ? variant.product.images[0] : undefined;
     // Same local-asset policy as the catalog. Never render arbitrary stored URLs.

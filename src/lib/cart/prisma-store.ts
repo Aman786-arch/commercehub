@@ -1,4 +1,5 @@
 import "server-only";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import type { CartStore } from "./service";
@@ -11,11 +12,11 @@ const selection = {
   product: { select: { name: true, slug: true, status: true, images: { orderBy: { position: "asc" as const }, take: 1, select: { url: true, altText: true } } } },
 } satisfies Prisma.ProductVariantSelect;
 
-export const prismaCartStore: CartStore = {
+export function createPrismaCartStore(database: () => PrismaClient): CartStore { return {
   async run(owner, mergeId, work) {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await getPrisma().$transaction(async tx => {
+        return await database().$transaction(async tx => {
           // Serialize across processes even before a customer's cart exists.
           // Every merge locks its global transfer ID first, then its owner.
           if (mergeId) await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cart-merge:${mergeId}`}, 0))::text`;
@@ -43,6 +44,8 @@ export const prismaCartStore: CartStore = {
     }
   },
 };
+}
+export const prismaCartStore = createPrismaCartStore(getPrisma);
 
 export async function previewGuestCart(items: CartInputItem[]) {
   // Public active catalog data only; no customer cart or identity is returned.

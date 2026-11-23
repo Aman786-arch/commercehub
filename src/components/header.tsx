@@ -25,7 +25,7 @@ export function Header({ categories, query, onSearch, onCategory, cartCount, onC
   const current = checkedPath === null ? initialSession : session;
   return <>
     <a href="#main" className="skip-link">Skip to content</a>
-    <div className="announcement"><span>A considered collection. An inspired everyday.</span><a href="#featured">Discover the edit <span aria-hidden="true">↗</span></a></div>
+    <div className="announcement"><span>A considered collection. An inspired everyday.</span><Link href="/demo">Try demo checkout</Link></div>
     <header className="site-header">
       <div className="container header-main">
         <Brand />

@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { assertCanonicalProductionOrigin, assertVercelEnvironment, publicDeployment } from "./src/lib/deployment-policy";
 import { authEnvironment } from "./src/lib/auth/policy";
 import { createVerificationEmailTransport } from "./src/lib/auth/email";
+import { assertDemoStorefrontScope } from "./src/lib/demo/storefront-scope";
+
+assertDemoStorefrontScope(process.env);
 
 if (process.env.VERCEL === "1") {
   assertVercelEnvironment(process.env);

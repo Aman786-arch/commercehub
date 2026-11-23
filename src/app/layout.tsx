@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { BrowsingSession } from "@/components/browsing-session";
-import { CustomerSessionProvider } from "@/components/customer-session";
-import { CartProvider } from "@/components/cart-provider";
+import { StorefrontProviders } from "@/components/storefront-providers";
 import { Suspense } from "react";
 import { Brand } from "@/components/brand";
 import { publicDeployment } from "@/lib/deployment-policy";
@@ -38,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${editorial.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{publicDeployment(process.env) && <aside className="portfolio-notice">A CommerceHub portfolio experience. Explore freely — purchases, payments and fulfillment are unavailable.</aside>}<Suspense fallback={<main className="container commerce-page"><Brand /><p role="status" className="commerce-loading">Preparing CommerceHub...</p></main>}><CustomerSessionProvider><CartProvider><BrowsingSession>{children}</BrowsingSession></CartProvider></CustomerSessionProvider></Suspense></body>
+      <body className="min-h-full flex flex-col"><Suspense fallback={<main className="container commerce-page"><Brand /><p role="status" className="commerce-loading">Preparing CommerceHub...</p></main>}><StorefrontProviders portfolio={publicDeployment(process.env)}>{children}</StorefrontProviders></Suspense></body>
     </html>
   );
 }

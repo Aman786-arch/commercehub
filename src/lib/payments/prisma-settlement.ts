@@ -27,14 +27,16 @@ export type SettlementResult =
   | "RECONCILIATION_REQUIRED";
 
 export async function recordVerifiedCapture(
-  capture: VerifiedCapture
+  capture: VerifiedCapture,
+  database?: ReturnType<typeof getPrisma>
 ): Promise<SettlementResult> {
   assertCapture(capture);
+  database ??= getPrisma();
   // IMPORTANT: Only trusted server code may call this.
   // The caller must first verify the Razorpay signature
   // and fetch/validate captured payment details from Razorpay.
 
-  return getPrisma().$transaction(async (tx) => {
+  return database.$transaction(async (tx) => {
     // Serialize settlement against changes to this order.
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT "id" FROM "Order"
@@ -201,13 +203,15 @@ export async function recordVerifiedCapture(
 }
 
 export async function recordCaptureForReconciliation(
-  capture: VerifiedCapture
+  capture: VerifiedCapture,
+  database?: ReturnType<typeof getPrisma>
 ): Promise<SettlementResult> {
   assertCapture(capture);
+  database ??= getPrisma();
   // Only call this after server-side verification
   // of an actually captured Razorpay payment.
 
-  return getPrisma().$transaction(async (tx) => {
+  return database.$transaction(async (tx) => {
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT "id"
       FROM "Order"
@@ -282,9 +286,10 @@ export async function recordCaptureForReconciliation(
 // Durable capture inbox using the existing unique attempt/order/payment fields.
 // Call ONLY after signature + authoritative captured-payment verification.
 // Commit this separately before settlement: a later rollback cannot erase it.
-export async function recordCaptureEvidence(capture: VerifiedCapture): Promise<void> {
+export async function recordCaptureEvidence(capture: VerifiedCapture, database?: ReturnType<typeof getPrisma>): Promise<void> {
   assertCapture(capture);
-  await getPrisma().$transaction(async tx => {
+  database ??= getPrisma();
+  await database.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "Order" WHERE id=CAST(${capture.commerceOrderId} AS uuid) FOR UPDATE`;
     const order = await tx.order.findUnique({ where: { id: capture.commerceOrderId } });
     const attempt = await tx.paymentAttempt.findUnique({ where: { orderId: capture.commerceOrderId } });

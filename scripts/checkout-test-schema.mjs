@@ -27,7 +27,7 @@ export function schemaManifest(reviewed) {
   };
 }
 
-export async function verifyMigratedSchema(client, reviewed, check) {
+export async function verifyMigratedSchema(client, reviewed, check, options = {}) {
   // The original isolated bootstrap executes reviewed migration.sql files directly
   // using pg, not Prisma Migrate. Therefore _prisma_migrations is normally absent.
   // When it *is* present, it must match exactly. In both cases, every expected
@@ -51,7 +51,7 @@ export async function verifyMigratedSchema(client, reviewed, check) {
     check(`table ${table.name}`, relations.some(r => r.name === table.name && r.kind === "r" && r.no_rls));
     const columns = (await client.query(`SELECT attname FROM pg_attribute WHERE attrelid=to_regclass($1) AND attnum>0 AND NOT attisdropped`, [`public."${table.name}"`])).rows.map(r => r.attname);
     check(`columns ${table.name}`, table.columns.every(c => columns.includes(c)));
-    check(`fixture DML privileges ${table.name}`, (await client.query("SELECT bool_and(has_table_privilege(current_user,$1,privilege)) AS allowed FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) AS privilege", [`public."${table.name}"`])).rows[0].allowed === true);
+    if (options.fixturePrivileges !== false) check(`fixture DML privileges ${table.name}`, (await client.query("SELECT bool_and(has_table_privilege(current_user,$1,privilege)) AS allowed FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) AS privilege", [`public."${table.name}"`])).rows[0].allowed === true);
   }
   const indexes = (await client.query(`SELECT i.relname AS name, c.relname AS table_name, x.indisunique AS unique,
     ARRAY(SELECT a.attname::text FROM unnest(x.indkey) WITH ORDINALITY AS k(num,ord)

@@ -21,17 +21,17 @@ export interface OrderStore {
   run<T>(owner: string, work: (tx: OrderTransaction) => Promise<T>): Promise<T>;
   history(owner: string, cursor?: string): Promise<OrderHistory>;
 }
-async function quote(tx: OrderTransaction, owner: string) {
-  const items = await tx.cart(); return priceCheckout(owner, items, await tx.variants(items.map(item => item.variantId)));
+async function quote(tx: OrderTransaction, owner: string, pricing = priceCheckout) {
+  const items = await tx.cart(); return pricing(owner, items, await tx.variants(items.map(item => item.variantId)));
 }
-export async function checkoutData(store: OrderStore, owner: string, contactEmail: string): Promise<CheckoutData> {
+export async function checkoutData(store: OrderStore, owner: string, contactEmail: string, pricing = priceCheckout): Promise<CheckoutData> {
   return store.run(owner, async tx => {
     const addresses = await tx.addresses();
-    try { return { quote: await quote(tx, owner), addresses, contactEmail }; }
+    try { return { quote: await quote(tx, owner, pricing), addresses, contactEmail }; }
     catch (error) { if (error instanceof OrderError) return { quote: null, issue: error.message, addresses, contactEmail }; throw error; }
   });
 }
-export async function createPendingOrder(store: OrderStore, owner: string, input: CheckoutInput): Promise<OrderDTO> {
+export async function createPendingOrder(store: OrderStore, owner: string, input: CheckoutInput, pricing = priceCheckout): Promise<OrderDTO> {
   input = validateCheckout(input);
   return store.run(owner, async tx => {
     const requestHash = hash({ ...input, idempotencyKey: undefined });
@@ -40,7 +40,7 @@ export async function createPendingOrder(store: OrderStore, owner: string, input
       if (existing.requestHash !== requestHash) throw new OrderError("This request key was already used with different checkout details. Review your order history.", 409);
       return existing.dto; // Return the original snapshot even if the cart/stock changed.
     }
-    const current = await quote(tx, owner);
+    const current = await quote(tx, owner, pricing);
     if (input.quoteHash !== current.quoteHash) throw new OrderError("Your bag or prices changed. Refresh checkout and review the new totals.", 409);
     const activeCheckoutKey = hash({ owner, quoteHash: current.quoteHash });
     const active = await tx.byActiveKey(activeCheckoutKey);

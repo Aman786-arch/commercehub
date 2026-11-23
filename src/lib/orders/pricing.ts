@@ -1,6 +1,6 @@
 import { COMMERCE_CURRENCY } from "@/lib/commerce-currency";
 import { createHash } from "node:crypto";
-import { availableStock, type CartVariant } from "@/lib/cart/mapper";
+import { calculateAvailableStock, type CartVariant } from "@/lib/cart/mapper";
 import type { CartInputItem } from "@/types/cart";
 import type { CheckoutQuote, OrderLine } from "@/types/order";
 import { OrderError } from "./policy";
@@ -11,13 +11,18 @@ export const PRICING_POLICY = "foundation-inr-preview-v2";
 export const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export function priceCheckout(owner: string, items: CartInputItem[], variants: CheckoutVariant[]): CheckoutQuote {
   if (publicDeployment(process.env)) throw new OrderError("This portfolio does not accept purchases or new orders. Your existing order history remains available.", 409);
+  return calculateCheckoutQuote(owner, items, variants);
+}
+
+/** Pure snapshot calculation. Demo callers must first enforce their own runtime and amount policy. */
+export function calculateCheckoutQuote(owner: string, items: CartInputItem[], variants: CheckoutVariant[]): CheckoutQuote {
   if (!items.length) throw new OrderError("Your bag is empty. Add an item before checkout.", 409);
   if (items.length > 100 || new Set(items.map(item => item.variantId)).size !== items.length) throw new OrderError("Your bag needs to be refreshed.", 409);
   const rows = new Map(variants.map(variant => [variant.id, variant]));
   const lines: OrderLine[] = [...items].sort((a, b) => a.variantId.localeCompare(b.variantId)).map(item => {
     const variant = rows.get(item.variantId);
     if (variant && variant.currency !== COMMERCE_CURRENCY) throw new OrderError("New checkout requires INR-priced items. Remove legacy items and select the INR catalog.", 409);
-    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99 || !variant || availableStock(variant) < item.quantity) throw new OrderError("One or more items are unavailable or exceed current stock. Update your bag before checkout.", 409);
+    if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99 || !variant || calculateAvailableStock(variant) < item.quantity) throw new OrderError("One or more items are unavailable or exceed current stock. Update your bag before checkout.", 409);
     const image = variant.product.images[0];
     const imageUrl = image?.url.startsWith("/images/") && !image.url.includes("..") && !/[?#]/.test(image.url) ? image.url : "/images/product-placeholder.svg";
     const lineTotalMinor = item.quantity * variant.priceMinor;

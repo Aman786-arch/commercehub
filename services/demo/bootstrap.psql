@@ -1,0 +1,34 @@
+-- OPERATOR REVIEW ONLY. Run solely against the new, separately authorized Neon project.
+-- Connect to its administrative database interactively; never supply passwords in shell arguments.
+-- This file creates external database resources. It is NOT run by any application or test.
+\set ON_ERROR_STOP on
+\if :{?demo_expected_host}
+\else
+  \echo 'STOP: explicit new-project demo_expected_host is required.'
+  \quit 1
+\endif
+BEGIN READ ONLY;
+SELECT :'HOST' = :'demo_expected_host'
+  AND :'HOST' ~ '^ep-[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$'
+  AND :'HOST' NOT LIKE '%-pooler.%'
+  AND :'HOST' <> 'ep-fragrant-fog-azovl3lv.c-3.ap-southeast-1.aws.neon.tech'
+  AND current_database() = 'neondb'
+  AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datname IN ('commercehub_production','commercehub_test','commercehub_demo'))
+  AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('commercehub_demo_runtime','commercehub_demo_schema_owner'))
+  AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace)
+  AS demo_bootstrap_safe \gset
+COMMIT;
+\if :demo_bootstrap_safe
+\else
+  \echo 'STOP: new empty demo project preflight rejected. No roles or database created.'
+  \quit 1
+\endif
+CREATE ROLE commercehub_demo_schema_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
+CREATE ROLE commercehub_demo_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+\password commercehub_demo_schema_owner
+\password commercehub_demo_runtime
+-- CREATE DATABASE must execute outside a transaction. Never clone production/acceptance data.
+CREATE DATABASE commercehub_demo OWNER commercehub_demo_schema_owner;
+REVOKE ALL ON DATABASE commercehub_demo FROM PUBLIC;
+GRANT CONNECT ON DATABASE commercehub_demo TO commercehub_demo_schema_owner, commercehub_demo_runtime;
+-- Next use the restricted schema-owner connection for the read-only empty preflight.

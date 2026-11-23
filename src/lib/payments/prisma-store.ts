@@ -2,12 +2,13 @@ import { COMMERCE_CURRENCY } from "@/lib/commerce-currency";
 
 import "server-only";
 
+import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import type { PaymentStore } from "./service";
 
-export const prismaPaymentStore: PaymentStore = {
+export function createPrismaPaymentStore(database: () => PrismaClient): PaymentStore { return {
   async reserve(userId, orderId) {
-    return getPrisma().$transaction(async (tx) => {
+    return database().$transaction(async (tx) => {
       // Serialize payment initiation for the same order.
       const locked = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id"
@@ -94,7 +95,7 @@ export const prismaPaymentStore: PaymentStore = {
       throw new Error("INVALID_GATEWAY_ORDER");
     }
 
-    const result = await getPrisma().paymentAttempt.updateMany({
+    const result = await database().paymentAttempt.updateMany({
       where: {
         id: attemptId,
         status: "INITIATING",
@@ -106,10 +107,12 @@ export const prismaPaymentStore: PaymentStore = {
       },
     });
 
-    if (result.count !== 1 && !await getPrisma().paymentAttempt.findFirst({ where: {
+    if (result.count !== 1 && !await database().paymentAttempt.findFirst({ where: {
       id: attemptId, gatewayOrderId, status: { in: [status, "VERIFICATION_PENDING", "CAPTURED", "RECONCILIATION_REQUIRED"] },
     } })) {
       throw new Error("PAYMENT_ATTEMPT_CONFLICT");
     }
   },
 };
+}
+export const prismaPaymentStore = createPrismaPaymentStore(getPrisma);

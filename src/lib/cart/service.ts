@@ -14,7 +14,7 @@ export interface CartTransaction {
 export interface CartStore {
   run<T>(owner: string, mergeId: string | undefined, work: (tx: CartTransaction) => Promise<T>): Promise<T>;
 }
-export async function cartOperation(store: CartStore, owner: string, action?: CartAction): Promise<CartResult> {
+export async function cartOperation(store: CartStore, owner: string, action?: CartAction, policy = { stock: availableStock, map: mapCart }): Promise<CartResult> {
   return store.run(owner, action?.type === "merge" ? action.mergeId : undefined, async tx => {
     let notice: string | undefined;
     if (action?.type === "merge") {
@@ -24,7 +24,7 @@ export async function cartOperation(store: CartStore, owner: string, action?: Ca
         const variants = new Map((await tx.variants(action.items.map(item => item.variantId))).map(variant => [variant.id, variant]));
         let adjusted = false;
         for (const item of action.items) {
-          const stock = availableStock(variants.get(item.variantId));
+          const stock = policy.stock(variants.get(item.variantId));
           if (!stock || (!existing.has(item.variantId) && existing.size >= MAX_LINES)) { adjusted = true; continue; }
           const requested = (existing.get(item.variantId) ?? 0) + item.quantity;
           const quantity = Math.min(stock, MAX_QUANTITY, requested);
@@ -40,7 +40,7 @@ export async function cartOperation(store: CartStore, owner: string, action?: Ca
       const existing = items.find(item => item.variantId === action.variantId);
       if (!existing && items.length >= MAX_LINES) throw new CartError("Your bag can contain at most 100 different items.", 409);
       const [variant] = await tx.variants([action.variantId]);
-      const stock = availableStock(variant);
+      const stock = policy.stock(variant);
       if (!stock) throw new CartError("This item is currently unavailable or out of stock.", 409);
       const requested = action.type === "add" ? (existing?.quantity ?? 0) + action.quantity : action.quantity;
       const quantity = Math.min(requested, stock, MAX_QUANTITY);
@@ -48,6 +48,6 @@ export async function cartOperation(store: CartStore, owner: string, action?: Ca
       if (quantity !== requested) notice = "Quantity adjusted to the current stock or bag limit.";
     }
     const items = await tx.items();
-    return { cart: mapCart(items, await tx.variants(items.map(item => item.variantId))), ...(notice ? { notice } : {}), ...(action?.type === "merge" ? { guestConsumed: true } : {}) };
+    return { cart: policy.map(items, await tx.variants(items.map(item => item.variantId))), ...(notice ? { notice } : {}), ...(action?.type === "merge" ? { guestConsumed: true } : {}) };
   });
 }
