@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { filterProducts, formatPrice, selectVariant } from "@/lib/catalog";
+import { filterProducts, formatPrice, selectVariant, stockMessage } from "@/lib/catalog";
+import { DEMO_CHECKOUT_URL } from "@/lib/demo-link";
 import type { CatalogDTO, CategoryFilter, ProductDTO as Product } from "@/types/catalog";
 import { Header } from "./header";
 import { Hero } from "./hero";
@@ -106,9 +107,10 @@ export function Storefront({ catalog, initialSession = null }: { catalog: Catalo
           <p className="eyebrow">{selected.brand}</p><h3>{selected.name}</h3>
           <p className="detail-price">{formatPrice(selected.priceMinor, selected.currency)} {selected.originalPriceMinor !== null && selected.originalPriceMinor > selected.priceMinor && <del>{formatPrice(selected.originalPriceMinor, selected.currency)}</del>}</p>
           <p>{selected.description}</p>
-          {selected.variants.length > 1 && <label className="variant-control">Option<select value={selected.variantId} onChange={(event) => setSelected(selectVariant(selected, event.target.value))}>{selected.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} — {formatPrice(variant.priceMinor, variant.currency)}{variant.stock === 0 ? " (out of stock)" : ""}</option>)}</select></label>}
-          <p className="detail-note">{selected.currency} pricing · {selected.stock > 0 ? selected.stock + " available" : "Out of stock"} · Demo checkout unavailable.</p>
-          <button className="button button-dark" disabled={!cartReady || selected.stock === 0} onClick={() => { addToCart(selected); setSelected(null); }}>{selected.stock > 0 ? "Add to bag" : "Out of stock"} <Icon name="plus" /></button>
+          {selected.variants.length > 1 && <label className="variant-control">Option<select value={selected.variantId} onChange={(event) => setSelected(selectVariant(selected, event.target.value))}>{selected.variants.map((variant) => <option key={variant.id} value={variant.id}>{variant.name} — {formatPrice(variant.priceMinor, variant.currency)}{(variant.inventoryStatus ?? (variant.stock ? "in-stock" : "out-of-stock")) === "out-of-stock" ? " (out of stock)" : ""}</option>)}</select></label>}
+          <p className="detail-note">{selected.currency} pricing · {stockMessage(selected)}</p>
+          <p className="detail-note"><a href={DEMO_CHECKOUT_URL}>Try the separate INR Test Mode checkout</a>. Production products and bags are not transferred.</p>
+          <button className="button button-dark" disabled={selected.purchaseDisabled || !cartReady || selected.stock === 0} onClick={() => { addToCart(selected); setSelected(null); }}>{selected.purchaseDisabled ? "Purchases disabled" : selected.stock > 0 ? "Add to bag" : "Out of stock"} <Icon name="plus" /></button>
           <button className="text-link" onClick={() => toggleSave(selected)}><Icon name="heart" />{saved.includes(selected.id) ? "Remove from favorites" : "Save for inspiration"}</button>
         </div>
       </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { DEMO_CHECKOUT_URL } from "@/lib/demo-link";
 import type { CategoryDTO, CategoryFilter } from "@/types/catalog";
 import { Brand } from "./brand";
 import { Icon } from "./icon";
@@ -25,7 +26,7 @@ export function Header({ categories, query, onSearch, onCategory, cartCount, onC
   const current = checkedPath === null ? initialSession : session;
   return <>
     <a href="#main" className="skip-link">Skip to content</a>
-    <div className="announcement"><span>A considered collection. An inspired everyday.</span><Link href="/demo">Try demo checkout</Link></div>
+    <div className="announcement"><span>A considered collection. An inspired everyday.</span><a href={DEMO_CHECKOUT_URL}>Try demo checkout</a></div>
     <header className="site-header">
       <div className="container header-main">
         <Brand />

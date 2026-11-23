@@ -18,4 +18,5 @@ prisma/dev-database.ts
 prisma/verify-seed.ts
 prisma/verify-storefront.ts
 **/*.test.ts
+**/*.test.tsx
 **/*.test.mjs

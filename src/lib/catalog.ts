@@ -35,7 +35,15 @@ export function selectVariant(product: ProductDTO, variantId: string): ProductDT
   const variant = product.variants.find((item) => item.id === variantId);
   if (!variant) return product;
   return { ...product, variantId: variant.id, priceMinor: variant.priceMinor,
-    originalPriceMinor: variant.compareAtPriceMinor, currency: variant.currency, stock: variant.stock };
+    originalPriceMinor: variant.compareAtPriceMinor, currency: variant.currency, stock: variant.stock, inventoryStatus: variant.inventoryStatus };
+}
+
+/** Physical availability is separate from the portfolio's purchase restriction. */
+export function stockMessage(product: ProductDTO): string {
+  const inStock = product.inventoryStatus === "in-stock" || (!product.inventoryStatus && product.stock > 0);
+  return product.purchaseDisabled
+    ? `${inStock ? "In stock" : "Out of stock"} · Purchases disabled`
+    : product.stock > 0 ? `${product.stock} available` : "Out of stock";
 }
 
 export function bagTotals(items: { product: ProductDTO; quantity: number }[]): { currency: string; minor: number }[] {

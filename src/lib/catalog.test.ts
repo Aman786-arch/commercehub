@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mapCatalog, loadCatalog, type CatalogRows } from "./catalog-mapper";
-import { bagTotals, filterProducts, formatPrice, selectVariant } from "./catalog";
+import { bagTotals, filterProducts, formatPrice, selectVariant, stockMessage } from "./catalog";
 
 function fixture(): CatalogRows {
   return {
@@ -147,6 +147,16 @@ test("managed catalog publication requires exact audited INR variant values and 
     rows.managedVariants = structuredClone(rows.variants);
     assert.equal(mapCatalog(rows).products[0].priceMinor, 12900);
     assert.equal(mapCatalog(rows).products[0].stock, 0);
+    const product = mapCatalog(rows).products[0];
+    assert.equal(product.purchaseDisabled, true);
+    assert.equal(stockMessage(product), "In stock · Purchases disabled");
+    assert.equal(rows.inventory[0].quantity, 10);
+    rows.variants.push({ ...rows.variants[0], id: "empty-variant", sku: "EMPTY" });
+    rows.managedVariants = structuredClone(rows.variants);
+    const switched = selectVariant(mapCatalog(rows).products[0], "empty-variant");
+    assert.equal(stockMessage(switched), "Out of stock · Purchases disabled");
+    assert.equal(switched.stock, 0);
+    rows.variants.pop(); rows.managedVariants = structuredClone(rows.variants);
     rows.variants[0].priceMinor = 12901;
     assert.equal(mapCatalog(rows).status, "empty");
     rows.variants[0].priceMinor = 12900;

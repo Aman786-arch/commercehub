@@ -37,6 +37,7 @@ export function mapCatalog(rows: CatalogRows): CatalogDTO {
       .map((variant) => ({ id: variant.id, sku: variant.sku, name: variant.name,
         priceMinor: variant.priceMinor, compareAtPriceMinor: variant.compareAtPriceMinor,
         currency: variant.currency, stock: portfolio ? 0 : rows.inventory.find((item) => item.variantId === variant.id)?.quantity ?? 0,
+        inventoryStatus: (rows.inventory.find((item) => item.variantId === variant.id)?.quantity ?? 0) > 0 ? "in-stock" : "out-of-stock",
       }));
     for (const variant of variants) {
       if (!Number.isSafeInteger(variant.priceMinor) || variant.priceMinor < 0 || !/^[A-Z]{3}$/.test(variant.currency) ||
@@ -58,6 +59,7 @@ export function mapCatalog(rows: CatalogRows): CatalogDTO {
       image: images[0]?.url ?? placeholder, imageAlt: images[0]?.altText ?? "Product image unavailable",
       variantId: selected.id, priceMinor: selected.priceMinor, originalPriceMinor: selected.compareAtPriceMinor,
       currency: selected.currency, stock: selected.stock,
+      inventoryStatus: selected.inventoryStatus, purchaseDisabled: portfolio,
       ...(selected.compareAtPriceMinor !== null && selected.compareAtPriceMinor > selected.priceMinor ? { badge: "On sale" as const } : {}),
     });
   }

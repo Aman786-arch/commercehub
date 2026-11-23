@@ -16,6 +16,7 @@ export interface VariantDTO {
   compareAtPriceMinor: number | null;
   currency: string;
   stock: number;
+  inventoryStatus?: "in-stock" | "out-of-stock";
 }
 
 export interface ProductDTO {
@@ -35,6 +36,8 @@ export interface ProductDTO {
   originalPriceMinor: number | null;
   currency: string;
   stock: number;
+  inventoryStatus?: "in-stock" | "out-of-stock";
+  purchaseDisabled?: boolean;
   badge?: "On sale";
 }
 
