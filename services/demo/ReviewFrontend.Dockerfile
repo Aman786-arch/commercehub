@@ -9,7 +9,7 @@ RUN node node_modules/prisma/build/index.js generate --config services/demo/pris
 COPY src ./src
 COPY public ./public
 COPY scripts/checkout-test-config.mjs scripts/checkout-test-schema.mjs ./scripts/
-COPY next.config.ts postcss.config.mjs ./
+COPY next.config.ts ./
 COPY services/demo/block-database.mjs services/demo/review-build.mjs ./services/demo/
 COPY services/demo/review-railway-policy.mjs services/demo/review-railway-server.mjs ./services/demo/
 RUN node services/demo/review-build.mjs

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { request } from 'node:http';
 import net from 'node:net';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { allowedDemoRoute } from '../../src/lib/demo/contracts.ts';
 import { APPROVED_BACKEND_ORIGIN, reviewRailwayConfig, reviewRequestKind } from './review-railway-policy.mjs';
 import { createReviewServer } from './review-railway-server.mjs';
@@ -96,4 +98,26 @@ test('dashboard proposal and Docker context include the Railway adapter without 
   const ignore = await readFile(new URL('./ReviewFrontend.Dockerfile.dockerignore', import.meta.url), 'utf8');
   for (const file of ['review-railway-policy.mjs','review-railway-server.mjs']) { assert(docker.includes(file)); assert(ignore.includes('!services/demo/' + file)); }
   assert(!/^ARG\s/m.test(docker)); assert(ignore.includes('**/.env*')); assert(ignore.includes('.local/**'));
+});
+
+test('every local Docker COPY source is tracked and included in the review build context', async () => {
+  const docker = await readFile(new URL('./ReviewFrontend.Dockerfile', import.meta.url), 'utf8');
+  const rules = await readFile(new URL('./ReviewFrontend.Dockerfile.dockerignore', import.meta.url), 'utf8');
+  const ignore = createRequire(import.meta.url)('ignore')().add(rules);
+  const sources = docker.split(/\r?\n/).filter(line => /^COPY\s+(?!--from=)/.test(line))
+    .flatMap(line => line.trim().split(/\s+/).slice(1, -1));
+  assert(sources.length > 0);
+  for (const source of sources) {
+    const info = await stat(source);
+    const listed = spawnSync('git', ['ls-files', '--', source], { encoding: 'utf8', windowsHide: true });
+    assert.equal(listed.status, 0);
+    const tracked = listed.stdout.trim().split(/\r?\n/).filter(Boolean);
+    assert(tracked.length > 0, 'Docker COPY source must be tracked: ' + source);
+    assert(tracked.some(path => !ignore.ignores(path)), 'Docker COPY source excluded from context: ' + source);
+    if (info.isFile()) assert(tracked.includes(source));
+  }
+  const config = await readFile('next.config.ts', 'utf8');
+  const css = await readFile('src/app/globals.css', 'utf8');
+  assert(config.includes('loaders: ["@tailwindcss/turbopack"]'));
+  assert(css.includes('@import "tailwindcss"'));
 });
