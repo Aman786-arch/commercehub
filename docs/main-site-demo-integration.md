@@ -3,6 +3,9 @@
 Current infrastructure/provisioning and hosted E2E steps are recorded in
 [the dedicated demo runbook](demo-infrastructure.md). Deployment is NO-GO until
 its external authorization and genuine hosted validation gates are complete.
+The currently prepared Railway review service is separate from the public storefront;
+its settings and authorization sequence are in [the review preparation](demo-railway-review.md).
+The public-storefront origin is not the approved isolated review origin.
 
 **Implementation update:** `/demo` frontend, explicit proxy routes and a dedicated
 demo service are now implemented locally. See

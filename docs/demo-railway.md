@@ -1,5 +1,11 @@
 # Dedicated demo backend on Railway
 
+The completed staging audit is retained: baseline `demo-railway` / `3912608`, fourteen
+pending backend-only changes, and seven pending secret names. Sealing is not established
+by the pending API response. For manual sealing confirmation, the separately prepared
+review frontend, and the exact future origin correction, use
+[Railway isolated review preparation](demo-railway-review.md). No changes were applied.
+
 Preparation only: no deployment, database changes, payment or Vercel configuration changes
 were performed. The operator reports the dedicated Neon migrations, schema and restricted
 runtime grants PASS. Hosted/container verification remains outstanding.
@@ -51,8 +57,12 @@ DEMO_BIND_HOST=0.0.0.0
 COMMERCEHUB_PAYMENTS_ENABLED=false
 NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED=false
 DEMO_SERVICE_RUNTIME=isolated-demo-v1
-DEMO_STOREFRONT_ORIGIN=https://commercehub-aman.vercel.app
 ```
+
+For isolated review, add `DEMO_STOREFRONT_ORIGIN` only after the separate review frontend's
+actual HTTPS domain is assigned and approved. It must equal that review origin. The
+currently configured public-storefront origin is a proposed correction, not a review-ready
+setting. Do not change it until separately authorized; preserve `DEMO_SERVICE_ORIGIN`.
 
 Also supply these private/exact deployment values (placeholders are not valid configuration):
 
@@ -84,9 +94,9 @@ authentication; the Razorpay webhook retains signature/replay/exactly-once rules
 
 ## Publication gates
 
-The backend implementation and these files are currently local/uncommitted. Railway's
-GitHub integration cannot deploy them until they are committed and pushed to its selected
-branch. **Do not push or deploy without separate approval.** A push can trigger Railway
+The backend baseline is published on `demo-railway` at `3912608`. The new Railway review
+adapter/settings are local preparation and need a separately approved commit and push
+before that frontend can deploy from GitHub. **Do not push or deploy without separate approval.** A push can trigger Railway
 and Vercel automatically. Prepare an approved backend branch outside Vercel's production
 branch, and ensure its preview deployments/auto-deploy triggers cannot change the existing
 storefront before publishing. No external settings were changed in this preparation.

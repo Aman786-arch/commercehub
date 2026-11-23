@@ -13,6 +13,8 @@
 !services/demo/prisma-generate.config.ts
 !services/demo/block-database.mjs
 !services/demo/review-build.mjs
+!services/demo/review-railway-policy.mjs
+!services/demo/review-railway-server.mjs
 !scripts/
 !scripts/checkout-test-config.mjs
 !scripts/checkout-test-schema.mjs

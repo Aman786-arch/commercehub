@@ -3,6 +3,8 @@
 **Railway update:** The operator now reports the dedicated Neon database initialized,
 migrations/schema checks PASS and restricted runtime grants applied. For the selected
 Railway backend topology and exact settings, use [demo-railway.md](demo-railway.md).
+For the separate Railway review frontend, current sealing-metadata limitations and the
+proposed origin correction, use [the review preparation](demo-railway-review.md).
 The original Linux/Nginx plan and historical pre-provisioning results below are retained
 as evidence; they do not describe the current database provisioning status. No hosted
 Railway deployment or new payment E2E is claimed.

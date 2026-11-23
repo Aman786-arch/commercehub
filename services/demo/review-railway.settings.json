@@ -1,0 +1,20 @@
+{
+  "source": {
+    "repo": "Aman786-arch/commercehub",
+    "branch": "demo-railway",
+    "rootDirectory": "/"
+  },
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "services/demo/ReviewFrontend.Dockerfile"
+  },
+  "deploy": {
+    "startCommand": "node --import tsx services/demo/review-railway-server.mjs",
+    "healthcheckPath": "/healthz",
+    "healthcheckTimeout": 300,
+    "numReplicas": 1,
+    "restartPolicyType": "ON_FAILURE",
+    "restartPolicyMaxRetries": 3,
+    "sleepApplication": false
+  }
+}
