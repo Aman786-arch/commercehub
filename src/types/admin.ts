@@ -1,0 +1,10 @@
+import type { AdminRole } from "@/lib/admin/policy";
+export type AdminCategory = { id: string; name: string; slug: string; description: string | null; updatedAt: string };
+export type AdminVariant = { id: string; sku: string; name: string; currency: string; priceMinor: number; compareAtPriceMinor: number | null; isActive: boolean; inventory: { quantity: number } | null };
+export type AdminProduct = { id: string; name: string; slug: string; brand: string | null; description: string | null; categoryId: string; status: string; updatedAt: string; variants: AdminVariant[]; images: { url: string; altText: string; position: number }[] };
+export type AdminOrder = { id: string; status: string; currency: string; totalMinor: number; createdAt: string; paymentVerifiedAt: string | null; inventoryCommittedAt: string | null; fulfilledAt: string | null; version: number; contactEmail: string; contactPhone?: string; userId: string; shippingSnapshot?: unknown; items?: { productName: string; variantName: string; quantity: number; lineTotalMinor: number; currency: string }[]; paymentAttempts?: { status: string; amountMinor: number; currency: string; verifiedAt: string | null }[] };
+export type AdminCustomer = { id: string; name: string; email: string; emailVerified: boolean; createdAt: string; _count: { orders: number } };
+export type AdminOverview = { totalProducts: number; activeProducts: number; totalOrders: number; orderStatuses: { status: string; count: number }[]; revenue: { currency: string; minor: string; count: string }[]; lowStock: { id: string; sku: string; name: string; quantity: number; product: string }[]; recentOrders: AdminOrder[] };
+export type AdminAudit = { id: string; actorId: string; action: string; resourceId: string; before: unknown; after: unknown; createdAt: string };
+export type AdminPage<T> = { items: T[]; total: number; page: number; pageSize: number };
+export type AdminSession = { role: AdminRole };

@@ -1,5 +1,6 @@
 ﻿"use client";
 import Image from "next/image";
+import Link from "next/link";
 import { formatPrice } from "@/lib/catalog";
 import type { ProductDTO } from "@/types/catalog";
 import { Icon } from "./icon";
@@ -25,6 +26,7 @@ export function ProductCard({ product, saved, onSave, onAdd, onView, canAdd = tr
     <div className="product-info">
       <p className="product-brand">{product.brand}</p>
       <h3><button onClick={onView}>{product.name}</button></h3>
+      <Link className="product-page-link" href={`/products/${encodeURIComponent(product.slug)}`}>Product details</Link>
       <div className="product-bottom"><p className="product-price">{formatPrice(product.priceMinor, product.currency)} {product.originalPriceMinor !== null && product.originalPriceMinor > product.priceMinor && <del>{formatPrice(product.originalPriceMinor, product.currency)}</del>}</p><span className="product-stock">{product.stock === 0 ? "Unavailable" : "In stock"}</span></div>
     </div>
   </article>;

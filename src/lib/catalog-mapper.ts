@@ -20,6 +20,8 @@ export interface CatalogRows {
   variants: { id: string; productId: string; sku: string; name: string; priceMinor: number;
     compareAtPriceMinor: number | null; currency: string; isActive: boolean }[];
   inventory: { variantId: string; quantity: number }[];
+  // Server-supplied immutable staff publication snapshots, never request input.
+  managedVariants?: { id: string; productId: string; sku: string; name: string; priceMinor: number; compareAtPriceMinor: number | null; currency: string; isActive: boolean }[];
 }
 
 function localImage(url: string): string {
@@ -31,7 +33,7 @@ export function mapCatalog(rows: CatalogRows): CatalogDTO {
   for (const row of rows.products) {
     if (row.status !== "ACTIVE" || !rows.categories.some((category) => category.id === row.categoryId)) continue;
     const portfolio = publicDeployment(process.env);
-    const variants: VariantDTO[] = rows.variants.filter((variant) => variant.productId === row.id && variant.isActive && variant.currency === COMMERCE_CURRENCY && (!portfolio || approvedPortfolioPrice(variant)))
+    const variants: VariantDTO[] = rows.variants.filter((variant) => variant.productId === row.id && variant.isActive && variant.currency === COMMERCE_CURRENCY && (!portfolio || approvedPortfolioPrice(variant) || rows.managedVariants?.some(v => v.id === variant.id && v.productId === row.id && v.sku === variant.sku && v.name === variant.name && v.priceMinor === variant.priceMinor && v.compareAtPriceMinor === variant.compareAtPriceMinor && v.currency === variant.currency && v.isActive === variant.isActive)))
       .map((variant) => ({ id: variant.id, sku: variant.sku, name: variant.name,
         priceMinor: variant.priceMinor, compareAtPriceMinor: variant.compareAtPriceMinor,
         currency: variant.currency, stock: portfolio ? 0 : rows.inventory.find((item) => item.variantId === variant.id)?.quantity ?? 0,

@@ -11,5 +11,7 @@ export function StorefrontProviders({ children, portfolio }: {
     const path = usePathname();
     if (path === "/demo" || path.startsWith("/demo/"))
         return children;
+    if (path === "/admin" || path.startsWith("/admin/"))
+        return <CustomerSessionProvider>{children}</CustomerSessionProvider>;
     return <>{portfolio && <aside className="portfolio-notice">A CommerceHub portfolio experience. Explore freely — purchases, payments and fulfillment are unavailable.</aside>}<CustomerSessionProvider><CartProvider><BrowsingSession>{children}</BrowsingSession></CartProvider></CustomerSessionProvider></>;
 }

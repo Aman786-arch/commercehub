@@ -137,3 +137,20 @@ test("public catalog hides legacy USD variants without rewriting their monetary 
   assert.equal(mapCatalog(rows).products[0].priceMinor, 299900);
   assert.equal(rows.variants[0].priceMinor, 12900);
 });
+
+test("managed catalog publication requires exact audited INR variant values and preserves portfolio stock masking", () => {
+  const previous = process.env.NODE_ENV;
+  Object.assign(process.env, { NODE_ENV: "production" });
+  try {
+    const rows = fixture();
+    assert.equal(mapCatalog(rows).status, "empty");
+    rows.managedVariants = structuredClone(rows.variants);
+    assert.equal(mapCatalog(rows).products[0].priceMinor, 12900);
+    assert.equal(mapCatalog(rows).products[0].stock, 0);
+    rows.variants[0].priceMinor = 12901;
+    assert.equal(mapCatalog(rows).status, "empty");
+    rows.variants[0].priceMinor = 12900;
+    rows.variants[0].currency = "USD";
+    assert.equal(mapCatalog(rows).status, "empty");
+  } finally { if (previous === undefined) delete (process.env as Record<string, string | undefined>).NODE_ENV; else Object.assign(process.env, { NODE_ENV: previous }); }
+});

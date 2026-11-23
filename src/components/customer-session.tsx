@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { authDestination, registrationConfirmation, type AuthCompletion, type CustomerSession } from "@/lib/auth/navigation";
 
 type State = { session: CustomerSession; checkedPath: string | null };
-const protectedPath = (path: string) => ["/account", "/verify-email", "/checkout", "/orders"].includes(path) || path.startsWith("/orders/");
+const protectedPath = (path: string) => ["/account", "/verify-email", "/checkout", "/orders", "/admin"].includes(path) || path.startsWith("/orders/") || path.startsWith("/admin/");
 type Value = State & { complete: (kind: AuthCompletion) => Promise<void>; notice: string; dismissed: string | null; dismiss: (id: string) => void };
 const Context = createContext<Value | null>(null);
 export function CustomerSessionProvider({ children }: { children: ReactNode }) {

@@ -2,6 +2,7 @@ import "server-only";
 import { getPrisma } from "../prisma";
 import { loadCatalog } from "../catalog-mapper";
 import { PRODUCTION_DATABASE, publicDeployment } from "../deployment-policy";
+import { managedPublicationVariants } from "../admin/publication";
 
 export async function getPublicCatalog() {
   return loadCatalog(async () => getPrisma().$transaction(async (tx) => {
@@ -35,6 +36,13 @@ export async function getPublicCatalog() {
       where: { variantId: { in: variants.map((variant) => variant.id) } },
       select: { variantId: true, quantity: true },
     });
-    return { categories, products, images, variants, inventory };
+    const managedVariants: typeof variants = [];
+    if (process.env.COMMERCEHUB_ADMIN_ENABLED === "true") {
+      const approvals = await tx.$queryRaw<{ resourceId: string; after: unknown }[]>`SELECT DISTINCT ON (a."resourceId") a."resourceId", a.after FROM public."AdminAudit" a
+        JOIN public."Product" p ON p.id=a."resourceId" WHERE a.action IN ('PRODUCT_CREATED','PRODUCT_UPDATED')
+        AND (a.after->>'updatedAt')::timestamptz=p."updatedAt" ORDER BY a."resourceId",a."createdAt" DESC,a.id DESC`;
+      managedVariants.push(...managedPublicationVariants({ products, images, variants }, approvals));
+    }
+    return { categories, products, images, variants, inventory, managedVariants };
   }, { isolationLevel: "RepeatableRead", timeout: 15_000, maxWait: 5_000 }));
 }

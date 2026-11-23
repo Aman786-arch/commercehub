@@ -10,7 +10,9 @@ node_modules/
 .vercel/
 *.tsbuildinfo
 # These are operator/test utilities, never application entry points.
-scripts/
+scripts/*
+!scripts/checkout-test-config.mjs
+!scripts/checkout-test-schema.mjs
 prisma/seed.ts
 prisma/dev-database.ts
 prisma/verify-seed.ts

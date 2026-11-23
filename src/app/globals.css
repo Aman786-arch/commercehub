@@ -1,5 +1,10 @@
 ﻿@import "tailwindcss";
 
+.product-page-link { display: inline-block; font-size: 11px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; margin: 8px 0; }
+.product-breadcrumb { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; margin: 25px 0; color: var(--muted); }
+.product-page-detail { gap: 45px; margin: 28px 0 70px; }.product-page-detail .detail-image { min-height: 440px; }.product-page-detail h1 { font-family: var(--font-display); font-size: clamp(35px,4vw,56px); line-height: 1.1; margin: 20px 0; }.product-page-detail .detail-copy > p { line-height: 1.85; }.product-page-notice { min-height: 30px; font-size: 13px; margin-top: 16px; }
+@media(max-width:700px) { .product-page-detail { gap: 24px; }.product-page-detail .detail-image { min-height: 320px; } }
+
 :root {
   --background: #f8f5ef;
   --foreground: #2d2520;
