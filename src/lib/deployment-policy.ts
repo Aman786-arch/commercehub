@@ -85,7 +85,28 @@ export function livePurchasingEnabled(env: NodeJS.ProcessEnv): boolean {
 }
 
 export function assertStorefrontEnvironment(env: NodeJS.ProcessEnv) {
+  if (env.COMMERCEHUB_CHECKOUT_MODE === "razorpay-live-staged-v1") return assertStagedLiveEnvironment(env);
   return env.COMMERCEHUB_CHECKOUT_MODE ? assertLiveCheckoutEnvironment(env) : assertPortfolioEnvironment(env);
+}
+
+/** Credential provisioning only. Both switches remain false; no gateway work. */
+export function assertStagedLiveEnvironment(env: NodeJS.ProcessEnv) {
+  requirePolicy(env.COMMERCEHUB_CHECKOUT_MODE === "razorpay-live-staged-v1", "explicit staged live mode");
+  requirePolicy(env.VERCEL === "1" && env.VERCEL_ENV === "production" && env.NODE_ENV === "production", "staged Vercel production target");
+  requirePolicy(env.BETTER_AUTH_URL === PRODUCTION_ORIGIN && !env.AUTH_TRUSTED_IP_HEADER, "staged canonical authentication");
+  const names = ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"];
+  requirePolicy(!Object.keys(env).some(k => env[k] && (/^DEMO_/i.test(k) || /^(?:NEXT_PUBLIC_)?RAZORPAY_/i.test(k) && !names.includes(k))), "staged credential isolation");
+  const populated = names.filter(k => !!env[k]);
+  requirePolicy(populated.length === 0 || populated.length === names.length, "complete staged credentials");
+  if (populated.length) {
+    requirePolicy(/^rzp_live_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID ?? "") && (env.RAZORPAY_KEY_SECRET?.length ?? 0) >= 20, "staged live credentials");
+    requirePolicy((env.RAZORPAY_WEBHOOK_SECRET?.length ?? 0) >= 32 && env.RAZORPAY_WEBHOOK_SECRET !== env.RAZORPAY_KEY_SECRET, "staged independent webhook secret");
+  }
+  // Preserve all portfolio identity/TLS/false-flag guards. Only the three private
+  // names explicitly validated above may be provisioned under this mode.
+  const portfolioEnv = { ...env };
+  for (const key of names) delete portfolioEnv[key];
+  return assertPortfolioEnvironment(portfolioEnv);
 }
 
 /** Default portfolio policy; Live requires explicit complete approval. Previews stay isolated. */

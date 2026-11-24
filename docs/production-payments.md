@@ -64,6 +64,70 @@ mixed credentials cannot initialize a payment. No configuration action above is
 performed automatically. Provider settings remain UNVERIFIED without direct
 merchant evidence.
 
+### Credential staging before activation
+
+`COMMERCEHUB_CHECKOUT_MODE=razorpay-live-staged-v1` permits the three dedicated
+Live credentials in Vercel production while requiring both payment flags to stay
+exactly `false`. This mode never permits payment initiation, verification,
+recovery or webhook settlement. The existing catalog/cart purchase restrictions
+remain enforced. It also rejects Test keys, partial credential sets, public
+credentials and demo configuration. An empty credential set is permitted so the
+supporting code can deploy before secure provisioning. Credentials must be
+installed together and only as production-scoped Sensitive variables. Never
+install them in either Railway demo service. Switching to this mode is credential
+staging, not Live checkout activation.
+
+The local masked-entry operator accepts credentials only through a private stdin
+pipe. Its validation phase performs a read-only authenticated Orders API GET and
+discards provider records. Successful API authentication is not evidence of KYC,
+payment-method activation, the merchant agreement or capture settings. Its
+separate provisioning phase uses existing Vercel authentication, refuses existing
+variable conflicts, does not repeat provider authentication, and records only
+metadata. It does not deploy, apply SQL, change flags or persist private inputs.
+
+For a standard merchant account, the documented webhook automation found is a
+Partner/sub-merchant API, not proof of access for this account. Use the merchant's
+Live dashboard: Accounts & Settings → Website and app settings → Webhooks.
+Prepare the exact Vercel URL and `payment.captured` event with the same separate
+signing secret. Keep this new Live receiver disabled while the application is
+staged (it returns 503). If the dashboard cannot save a disabled receiver, defer
+creating it until the separately authorized controlled-test receiver is ready.
+Preserve the existing Test Mode webhook. Do not generate test deliveries here.
+
+In that same dashboard session, verify activated KYC/website, merchant agreement
+acceptance, enabled Live payment methods and automatic capture. Record only
+non-sensitive statuses; do not export API keys, account records or agreement data.
+
+### Controlled real-payment preparation — NO-GO until separately approved
+
+Proposed spending cap: **₹1.00 (100 paise)**, one transaction only, subject to
+provider/method minimums and explicit owner approval. There is currently no
+approved ₹1 production SKU, so this is a proposed cap, not a usable checkout
+amount or permission to reprice a product. Zishan Robo's real ₹120,000 price and
+60 units must not be changed to manufacture a small test. Select an approved
+genuine SKU and exact server-derived total before requesting charge approval.
+
+A controlled test also needs an explicit verified-owner allowlist across cart,
+quote/order creation, payment initiation and settlement; the present staged mode
+does not implement owner-only purchasing. Do not turn on global flags to run it.
+Review production permissions and shipping/tax terms first. Existing account
+authentication alone is not an owner-only gate. No database/permission change,
+order, payment, capture or webhook replay is authorized by this preparation.
+
+After separate authorization, expected evidence is one INR provider order mapped
+to one CommerceHub attempt; authoritative CAPTURED payment for the exact amount;
+valid raw webhook signature with authentic provider HTTP 200 delivery evidence;
+one PAID settlement and one matching inventory decrement from a recorded baseline;
+no additional charge or deduction on concurrent callback/webhook processing; and
+admin fulfillment available only after those capture checks. This is an expected
+verification plan, not a claim that the controlled test has run.
+
+Staged rollback: restore the prior healthy deployment and preserve disabled flags.
+Before any later rebuild of portfolio-only code, remove only the newly provisioned
+staged-mode entry and the three dedicated Live variables using their recorded IDs;
+that older policy forbids gateway credentials. Never remove Test credentials,
+change paid records, reverse stock or apply destructive schema rollback.
+
 ## Verification and rollback
 
 Use the existing focused payment, checkout, signature, webhook, recovery and

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assertLiveCheckoutEnvironment, assertVercelEnvironment, liveCheckoutEnabled, livePurchasingEnabled } from "../deployment-policy";
+import { assertLiveCheckoutEnvironment, assertVercelEnvironment, liveCheckoutEnabled, livePurchasingEnabled, assertStorefrontEnvironment } from "../deployment-policy";
 import { paymentsEnabled, paymentInitiationEnabled } from "./feature";
 import { paymentCredentials } from "./configuration";
 import { readyCheckout } from "./checkout-contract";
@@ -63,4 +63,17 @@ test("purchase pause preserves settlement and recovery configuration for in-flig
   const env = { ...profile(), COMMERCEHUB_CHECKOUT_PAUSED: "true" };
   assert.equal(liveCheckoutEnabled(env), true); assert.equal(livePurchasingEnabled(env), false);
   await withProfile(env, async () => { assert.equal(paymentsEnabled(), true); assert.equal(paymentInitiationEnabled(), false); assert.equal(paymentCredentials().mode, "live"); });
+});
+test("staged live credentials preserve portfolio restrictions and cannot initiate or settle payments", async () => {
+  const env = { ...profile(), COMMERCEHUB_CHECKOUT_MODE: "razorpay-live-staged-v1", COMMERCEHUB_PAYMENTS_ENABLED: "false", NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: "false" };
+  assertStorefrontEnvironment(env); assertVercelEnvironment(env);
+  assert.equal(liveCheckoutEnabled(env), false); assert.equal(livePurchasingEnabled(env), false);
+  await withProfile(env, async () => {
+    assert.equal(paymentsEnabled(), false); assert.equal(paymentInitiationEnabled(), false);
+    assert.throws(() => paymentCredentials(), /PAYMENT_CONFIGURATION_UNAVAILABLE/);
+    assert.equal((await POST(new Request("https://commercehub-aman.vercel.app/api/payments/webhook", { method: "POST", body: "{}" }))).status, 503);
+  });
+  for (const patch of [{ COMMERCEHUB_PAYMENTS_ENABLED: "true" }, { NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED: "true" }, { RAZORPAY_KEY_ID: "rzp_test_OFFLINE" }, { RAZORPAY_KEY_SECRET: undefined }, { DEMO_SERVICE_SHARED_SECRET: "OFFLINE" }, { NEXT_PUBLIC_RAZORPAY_KEY_ID: "OFFLINE" }]) assert.throws(() => assertStorefrontEnvironment({ ...env, ...patch }));
+  const empty: NodeJS.ProcessEnv = { ...env }; delete empty.RAZORPAY_KEY_ID; delete empty.RAZORPAY_KEY_SECRET; delete empty.RAZORPAY_WEBHOOK_SECRET;
+  assertStorefrontEnvironment(empty);
 });
