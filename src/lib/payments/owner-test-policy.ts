@@ -2,7 +2,7 @@ import { isUuid } from "../cart/policy";
 import { calculateCheckoutQuote, hash, type CheckoutVariant } from "../orders/pricing";
 import type { OrderDTO } from "@/types/order";
 
-export type OwnerTestApproval = { approvalId: string; ownerId: string; variantId: string; sku: string; unitPriceMinor: number; shippingMinor: number; taxMinor: number; totalMinor: number; taxPolicy: "included" | "merchant-approved-exempt"; shippingPolicy: "owner-collection" | "merchant-fixed"; expiresAt: string };
+export type OwnerTestApproval = { approvalId: string; ownerId: string; variantId: string; sku: string; unitPriceMinor: number; shippingMinor: number; taxMinor: number; totalMinor: number; taxPolicy: "included" | "merchant-approved-exempt" | "unregistered-no-gst-collected"; shippingPolicy: "owner-collection" | "merchant-fixed"; expiresAt: string };
 export function ownerTestApproval(value: string | undefined): OwnerTestApproval | null {
   if (!value || value.length > 2048) return null;
   try {
@@ -11,7 +11,7 @@ export function ownerTestApproval(value: string | undefined): OwnerTestApproval 
     if (!a || typeof a !== "object" || Array.isArray(a) || Object.keys(a).length !== keys.length || Object.keys(a).some(k => !keys.includes(k))) return null;
     if (![a.approvalId, a.ownerId, a.variantId].every(isUuid) || typeof a.sku !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(a.sku)) return null;
     if (![a.unitPriceMinor, a.shippingMinor, a.taxMinor, a.totalMinor].every(n => Number.isSafeInteger(n) && n >= 0 && n <= 2_147_483_647) || a.unitPriceMinor < 100) return null;
-    if (!["included", "merchant-approved-exempt"].includes(a.taxPolicy) || a.taxMinor !== 0 || !["owner-collection", "merchant-fixed"].includes(a.shippingPolicy) || a.shippingPolicy === "owner-collection" && a.shippingMinor !== 0) return null;
+    if (!["included", "merchant-approved-exempt", "unregistered-no-gst-collected"].includes(a.taxPolicy) || a.taxMinor !== 0 || !["owner-collection", "merchant-fixed"].includes(a.shippingPolicy) || a.shippingPolicy === "owner-collection" && a.shippingMinor !== 0) return null;
     if (a.totalMinor !== a.unitPriceMinor + a.shippingMinor || !Number.isFinite(Date.parse(a.expiresAt))) return null;
     return a as OwnerTestApproval;
   } catch { return null; }

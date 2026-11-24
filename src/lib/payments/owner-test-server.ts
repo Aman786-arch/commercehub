@@ -16,6 +16,7 @@ import { verifyCapturedPayment } from "./verification";
 import { recordCaptureEvidence, recordVerifiedCapture, recordCaptureForReconciliation, type VerifiedCapture } from "./prisma-settlement";
 import { settleWithExpiryRecovery } from "./settlement-recovery";
 import { getPublicCatalog } from "../server/catalog";
+import { paymentRuntimeReady } from "./runtime-permissions";
 
 export class OwnerTestError extends Error { constructor(message: string, readonly status = 403) { super(message); } }
 export async function assertVerifiedOwner(tx: Pick<Prisma.TransactionClient, "$queryRaw">, userId: string) {
@@ -35,8 +36,7 @@ function configuration(userId?: string, purchasing = false) {
   return c;
 }
 export async function ownerTestPermissions() {
-  const [p] = await getPrisma().$queryRaw<{ ready: boolean }[]>`SELECT has_table_privilege(current_user,'public."Order"','INSERT') AND has_table_privilege(current_user,'public."OrderItem"','INSERT') AND has_table_privilege(current_user,'public."PaymentAttempt"','INSERT') AND has_table_privilege(current_user,'public."PaymentAttempt"','UPDATE') AND has_column_privilege(current_user,'public."Inventory"','quantity','UPDATE') AS ready`;
-  return p?.ready === true;
+  return paymentRuntimeReady();
 }
 async function approvedOrder(orderId: string, a: OwnerTestApproval, tx: Pick<Prisma.TransactionClient, "order"> = getPrisma()) {
   const o = await tx.order.findFirst({ where: { id: orderId, userId: a.ownerId, snapshotSealed: true }, include: { items: true, paymentAttempts: true } });

@@ -1,8 +1,16 @@
 # One controlled OWNER Live payment — pending approval
 
+Current checkpoint: real-money integration remains the objective. The ₹2 product
+is approved for preparation only. GST status/rate/tax inclusion and real pickup
+are unconfirmed, so the proposed ₹2 payable total remains conditional. No sale,
+tax exemption or fulfillment arrangement is inferred. Live credentials and the
+deployed closed gate are retained. See the current business/permission decision
+checklist in `production-payments.md`; do not activate from this proposal alone.
+
 The verified merchant reports KYC/website approved, agreement accepted, automatic
-capture, and UPI/cards/netbanking/wallets/EMI enabled. The Live webhook is created
-and disabled. Retain these user-confirmed results; do not repeat credential entry
+capture, and UPI/cards/netbanking/wallets/EMI enabled. The Live webhook is enabled
+according to the merchant's latest confirmation. Delivery and Live settlement
+remain unverified. Retain these user-confirmed results; do not repeat credential entry
 or merchant authentication. Public purchasing remains disabled.
 
 ## Current proposal, not payment authorization
@@ -17,7 +25,7 @@ Read-only production inspection on 24 November 2026 found:
 | Quantity | 1 |
 | Current catalog unit price | ₹2.00 / 200 paise |
 | Shipping proposal | ₹0.00, owner collection, merchant approval required |
-| Tax proposal | Price inclusive of applicable tax, or merchant-approved exemption; approval required |
+| Tax proposal | Confirm tax inclusion, lawful no-GST collection or genuine exemption; approval required |
 | Additional tax | ₹0.00 only under that approved treatment |
 | Proposed checkout total | ₹2.00 / 200 paise, conditional on those approvals |
 | Inventory baseline | 5; expected 4 after exactly one verified settlement |
@@ -29,8 +37,9 @@ Zishan Robo currently reads DRAFT at ₹120,000 with 60 units; it is not the pro
 test. Catalog data changed between read-only snapshots; always recheck the
 approved SKU, exact price and stock immediately before the charge.
 
-The implementation supports tax-inclusive pricing or an explicitly approved
-exemption, with zero additional tax. It does not silently assume no tax liability
+The implementation supports tax-inclusive pricing, confirmed lawful no-GST
+collection or an explicitly approved exemption, with zero additional tax.
+It does not silently assume no tax liability
 or invent a GST rate. Exclusive-tax or unapproved shipping policies remain a
 blocker and must be implemented/approved before testing.
 
@@ -55,7 +64,8 @@ amount, shipping/tax treatment, permission grants and actual transaction. Then
 configure `COMMERCEHUB_OWNER_LIVE_TEST_APPROVAL` as a strict JSON object containing
 only `approvalId` (fresh UUID), `ownerId` (the existing explicitly authorized
 verified OWNER), `variantId`, `sku`, `unitPriceMinor`, `shippingMinor`, `taxMinor`,
-`totalMinor`, `taxPolicy` (`included` or `merchant-approved-exempt`),
+`totalMinor`, `taxPolicy` (`included`, actually established `merchant-approved-exempt`,
+or `unregistered-no-gst-collected` after eligibility is confirmed),
 `shippingPolicy` (`owner-collection` or `merchant-fixed`), and an ISO `expiresAt`.
 The initiation window may be at most 24 hours. Set
 `COMMERCEHUB_OWNER_LIVE_TEST_ENABLED=true` only for that approved window. Do not
