@@ -6,7 +6,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
 import type { PaymentStore } from "./service";
 
-export function createPrismaPaymentStore(database: () => PrismaClient): PaymentStore { return {
+export function createPrismaPaymentStore(database: () => PrismaClient, authorize?: (tx: import("@/generated/prisma/client").Prisma.TransactionClient, userId: string, orderId: string) => Promise<void>): PaymentStore { return {
   async reserve(userId, orderId) {
     return database().$transaction(async (tx) => {
       // Serialize payment initiation for the same order.
@@ -21,6 +21,7 @@ export function createPrismaPaymentStore(database: () => PrismaClient): PaymentS
       if (locked.length !== 1) {
         throw new Error("PAYMENT_ORDER_UNAVAILABLE");
       }
+      if (authorize) await authorize(tx, userId, orderId);
 
       const order = await tx.order.findFirst({
         where: {

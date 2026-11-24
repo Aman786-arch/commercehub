@@ -2,6 +2,7 @@
 import { getPrisma } from "@/lib/prisma";
 import { paymentsEnabled } from "@/lib/payments/feature";
 import { paymentCredentials } from "@/lib/payments/configuration";
+import { ownerTestWebhookDependencies } from "@/lib/payments/owner-test-server";
 import { fetchRazorpayPayment } from "@/lib/payments/razorpay";
 import {
   recordVerifiedCapture,
@@ -65,8 +66,9 @@ async function readRawBody(request: Request): Promise<Buffer> {
 }
 
 export async function POST(request: Request) {
+  const controlled = paymentsEnabled() ? null : ownerTestWebhookDependencies();
   // Do not activate before database integration tests.
-  if (!paymentsEnabled()) {
+  if (!paymentsEnabled() && !controlled) {
     return Response.json(
       { error: "Payments unavailable." },
       { status: 503 }
@@ -76,7 +78,7 @@ export async function POST(request: Request) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
 
   let configured = false;
-  try { paymentCredentials(); configured = !!secret; } catch { /* Fail closed before reading the body or using the database. */ }
+  try { if (!controlled) paymentCredentials(); configured = !!secret; } catch { /* Fail closed before reading the body or using the database. */ }
   if (!configured || !secret) {
     return Response.json(
       { error: "Webhook unavailable." },
@@ -105,7 +107,7 @@ export async function POST(request: Request) {
     const result = await processPaymentWebhook(
       rawBody,
       signature,
-      {
+      controlled ?? {
         webhookSecret: secret,
         fetchPayment: fetchRazorpayPayment,
 

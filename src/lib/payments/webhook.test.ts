@@ -234,3 +234,10 @@ test("webhook retry preserves captured evidence across a temporary DB outage and
   assert.equal(results.filter(r => r === "ALREADY_SETTLED").length, 3);
   assert.equal(decrements, 1);
 });
+test("an unmapped signed notification cannot perform a provider lookup before stored-order scope is established", async () => {
+  const ctx = setup(); const body = event(); let lookups = 0;
+  ctx.deps.loadOrder = async () => null;
+  ctx.deps.fetchPayment = async () => { lookups++; throw Error("UNEXPECTED_PROVIDER_READ"); };
+  await assert.rejects(() => processPaymentWebhook(body, signed(body), ctx.deps), /Payment requires investigation/);
+  assert.equal(lookups, 0); assert.equal(ctx.settled(), 0);
+});

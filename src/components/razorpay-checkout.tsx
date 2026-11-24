@@ -69,11 +69,13 @@ export function RazorpayCheckout({
   currency = "INR",
   recoveryOnly = false,
   mode = "test",
+  controlledOwnerTest = false,
 }: {
   orderId: string;
   currency?: "INR" | "USD";
   recoveryOnly?: boolean;
   mode?: "test" | "live";
+  controlledOwnerTest?: boolean;
 }) {
   const [state, setState] = useState<PaymentState>(recoveryOnly ? "pending" : "idle");
   const [message, setMessage] = useState("");
@@ -82,7 +84,7 @@ export function RazorpayCheckout({
 
   // A second explicit switch for the customer UI.
   // The server's own flag remains authoritative.
-  const enabled =
+  const enabled = controlledOwnerTest ||
     process.env.NEXT_PUBLIC_COMMERCEHUB_PAYMENTS_ENABLED ===
     "true";
 
@@ -95,7 +97,7 @@ export function RazorpayCheckout({
 
     try {
       const response = await postJson(
-        "/api/payments/initiate",
+        controlledOwnerTest ? "/api/owner-live-test/initiate" : "/api/payments/initiate",
         { orderId }
       );
 
@@ -145,7 +147,7 @@ export function RazorpayCheckout({
             }
 
             const result = await postJson(
-              "/api/payments/verify",
+              controlledOwnerTest ? "/api/owner-live-test/verify" : "/api/payments/verify",
               {
                 commerceOrderId: orderId,
                 gatewayPaymentId:
@@ -323,7 +325,7 @@ export function RazorpayCheckout({
           if (busy.current) return;
           busy.current = true;
           try {
-            const result = await postJson("/api/payments/recover", { orderId });
+            const result = await postJson(controlledOwnerTest ? "/api/owner-live-test/recover" : "/api/payments/recover", { orderId });
             const status = (result.data as { status?: string })?.status;
             if (result.ok && ["PAID", "ALREADY_SETTLED"].includes(status ?? "")) {
               setState("paid"); setMessage("Payment confirmed! Your order is paid.");

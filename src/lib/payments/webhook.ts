@@ -110,11 +110,9 @@ export async function processPaymentWebhook(
     throw new WebhookError("Invalid payment reference.");
   }
 
-  // Webhook data is only a notification.
-  // Fetch authoritative payment details from Razorpay.
-  const payment = await deps.fetchPayment(entity.id);
-
-  const stored = await deps.loadOrder(payment.order_id);
+  // Match the signed notification to a stored order before provider access.
+  // The fetched capture must still independently match both stored and event IDs.
+  const stored = await deps.loadOrder(entity.order_id);
 
   if (!stored) {
     // Do not acknowledge a captured payment that
@@ -124,6 +122,7 @@ export async function processPaymentWebhook(
       503
     );
   }
+  const payment = await deps.fetchPayment(entity.id);
 
   const verified = verifyCapturedPayment(
     {
